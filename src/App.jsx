@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { 
   Calendar, CheckSquare, Info, MapPin, User,
   Bell, ExternalLink, Settings, Edit3, Save,
-  Plane, Coffee, Store, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, Star, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag
+  Plane, Coffee, Store, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, Star, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
-import { getFirestore, doc, onSnapshot, setDoc, getDoc } from 'firebase/firestore';
+import { getFirestore, doc, onSnapshot, setDoc } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: "AIzaSyAzO6RTxbdgy1eOUJzWVXa10BD09TBZYCc",
@@ -121,6 +121,10 @@ export default function App() {
   const [editData, setEditData] = useState(defaultData);
   const [uploadingIndex, setUploadingIndex] = useState(null);
 
+  // 電腦版可一鍵切換預覽手機寬度（預設為電腦寬版）
+  const [forceMobileView, setForceMobileView] = useState(false);
+  const d = (desktopClasses) => (forceMobileView ? '' : desktopClasses);
+
   const [modalContent, setModalContent] = useState(null);
   const [exportingDm, setExportingDm] = useState(false);
   const [includePngWithDm, setIncludePngWithDm] = useState(false);
@@ -156,7 +160,7 @@ export default function App() {
     }
   };
 
- const handleExportVerticalDm = async () => {
+  const handleExportVerticalDm = async () => {
     try {
       setExportingDm(true);
       const srcData = displayData || appData || defaultData;
@@ -253,12 +257,8 @@ export default function App() {
         });
       }
 
-      // =========================================================================
-      // 🎨 統一座標向量繪圖引擎：勾選「僅匯出圖片 (PNG)」時，直接用與 A4 PPTX 完全一致的
-      //    inches 座標系統繪製 300 DPI 超清晰直式 A4 畫布並匯出 PNG，100% 不跑版、不漏底部警語！
-      // =========================================================================
       if (includePngWithDm) {
-        const DPI = 200; // 1654 x 2338 px 高解析 A4 印刷等級
+        const DPI = 200;
         const W = Math.round(8.27 * DPI);
         const H = Math.round(11.69 * DPI);
         const canvas = document.createElement('canvas');
@@ -285,7 +285,6 @@ export default function App() {
           const maxW = px(w - padX * 2);
           const lineH = ((pt * 1.32) * DPI) / 72;
 
-          // 支援手動 \n 與自動換行
           const rawLines = String(text || '').split('\n');
           const lines = [];
           rawLines.forEach((rawLine) => {
@@ -326,17 +325,13 @@ export default function App() {
           ctx.restore();
         };
 
-        // 白底
         fillRect(0, 0, 8.27, 11.69, '#FFFFFF');
-
-        // 頂部機構橫幅
         fillRect(0, 0, 8.27, 0.56, '#0F2C59');
         fillRect(0, 0.56, 8.27, 0.04, '#C8963E');
         drawTextBox(`${brandName}  |  INSTITUTIONAL CORPORATE ACCESS`, 0.42, 0.08, 7.43, 0.4, {
           pt: 11, color: '#FFFFFF', align: 'left', valign: 'middle', padX: 0
         });
 
-        // 主標題區 + 右上角置中日期地點
         fillRect(0.42, 0.82, 5.2, 0.64, '#F8FAFC');
         fillRect(0.42, 0.82, 0.1, 0.64, '#0F2C59');
         fillRect(0.42, 1.43, 5.2, 0.03, '#C8963E');
@@ -349,7 +344,6 @@ export default function App() {
           pt: 10, color: '#0F2C59', align: 'center', valign: 'middle', padX: 0.06
         });
 
-        // 一、活動與聯絡資訊
         drawTextBox('一、活動與聯絡資訊', 0.42, 1.66, 7.43, 0.26, { pt: 10.5, color: '#0F2C59', padX: 0 });
         const t1Y = 1.94;
         fillRect(0.42, t1Y, 1.1, 0.34, '#F1F5F9');
@@ -373,7 +367,6 @@ export default function App() {
         drawTextBox('聯絡窗口', 0.42, t1Y2, 1.1, 0.34, { pt: 9.2, color: '#0F2C59' });
         drawTextBox(contactInfoText, 1.52, t1Y2, 6.33, 0.34, { pt: 9.2, color: '#0F172A' });
 
-        // 二、導覽重點
         drawTextBox('二、導覽重點', 0.42, 2.84, 7.43, 0.26, { pt: 10.5, color: '#0F2C59', padX: 0 });
         fillRect(0.42, 3.12, 7.43, 1.1, '#FFFFFF');
         strokeRect(0.42, 3.12, 7.43, 1.1, '#94A3B8');
@@ -381,7 +374,6 @@ export default function App() {
           pt: 9.5, color: '#475569', valign: 'top', padX: 0.12, padY: 0.1
         });
 
-        // 三、行程議程明細表
         drawTextBox('三、行程議程明細表', 0.42, 4.44, 7.43, 0.26, { pt: 10.5, color: '#0F2C59', padX: 0 });
         const t3Y = 4.72;
         const headerH = 0.3;
@@ -410,7 +402,6 @@ export default function App() {
           curY += perDataRowH;
         });
 
-        // 四、行程資訊
         const infoSecY = 9.26;
         drawTextBox('四、行程資訊', 0.42, infoSecY, 7.43, 0.26, { pt: 10.5, color: '#0F2C59', padX: 0 });
         const infoRows = [
@@ -428,7 +419,6 @@ export default function App() {
           drawTextBox(ir.val, 1.67, ry, 6.18, 0.46, { pt: 9, color: ir.color });
         });
 
-        // 底部警語（固定在 y = 11.16 ~ 11.69，絕不被擠出畫面）
         fillRect(0, 11.16, 8.27, 0.53, '#0F2C59');
         drawTextBox('*本行程表僅供機構投資人邀約參考，實際拜訪與議程安排以最終確認為準。', 0.42, 11.2, 7.43, 0.44, {
           pt: 8.8, color: '#FFFFFF', align: 'center', valign: 'middle', padX: 0
@@ -438,7 +428,6 @@ export default function App() {
         return;
       }
 
-      // 預設未勾選：產出上下置中平衡的直式 A4 可編輯 PPTX（8.27 in x 11.69 in）
       await loadScriptOnce('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
       if (window.PptxGenJS) {
         const pptx = new window.PptxGenJS();
@@ -632,10 +621,6 @@ export default function App() {
     }
   };
 
-
-
-
-  
   const [showMatrixModal, setShowMatrixModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordInput, setPasswordInput] = useState("");
@@ -776,25 +761,25 @@ export default function App() {
   };
 
   const handleAdminLogin = () => {
-  if (isAdmin) {
-    setIsAdmin(false);
-    return;
-  }
-  setPasswordInput("");
-  setShowPasswordModal(true);
-};
-
-const handleConfirmAdminPassword = (e) => {
-  if (e) e.preventDefault();
-  if (passwordInput === "1234") {
-    setIsAdmin(true);
-    setShowPasswordModal(false);
+    if (isAdmin) {
+      setIsAdmin(false);
+      return;
+    }
     setPasswordInput("");
-    alert("✅ 權限解鎖：管理員模式已啟用");
-  } else {
-    alert("❌ 密碼錯誤");
-  }
-};
+    setShowPasswordModal(true);
+  };
+
+  const handleConfirmAdminPassword = (e) => {
+    if (e) e.preventDefault();
+    if (passwordInput === "1234") {
+      setIsAdmin(true);
+      setShowPasswordModal(false);
+      setPasswordInput("");
+      alert("✅ 權限解鎖：管理員模式已啟用");
+    } else {
+      alert("❌ 密碼錯誤");
+    }
+  };
 
   const handleEventChange = (day, index, field, value) => {
     setEditData(prev => {
@@ -1007,7 +992,7 @@ const handleConfirmAdminPassword = (e) => {
   };
 
   const removeEvent = (day, index) => {
-    if(window.confirm('確定要移除此項活動？')){
+    if (window.confirm('確定要移除此項活動？')) {
       setEditData(prev => {
         const updatedEvents = [...(prev?.itinerary?.[day]?.events || [])];
         updatedEvents.splice(index, 1);
@@ -1039,12 +1024,13 @@ const handleConfirmAdminPassword = (e) => {
 
   const addDay = () => {
     setEditData(prev => {
-      const daysCount = Object.keys(prev?.itinerary || {}).length + 1;
+      const existingKeys = Object.keys(prev?.itinerary || {}).map(Number);
+      const nextDay = existingKeys.length > 0 ? Math.max(...existingKeys) + 1 : 1;
       return {
         ...prev,
         itinerary: {
           ...(prev?.itinerary || {}),
-          [daysCount]: { date: "10/4", weekday: "週日", title: "延伸考察行程", events: [] }
+          [nextDay]: { date: "10/4", weekday: "週日", title: "延伸考察行程", events: [] }
         }
       };
     });
@@ -1199,557 +1185,700 @@ const handleConfirmAdminPassword = (e) => {
     }
   };
 
-  // 根據行程標籤指定行程顏色
   const getEventBgColor = (ev) => {
     const icon = ev.icon || 'activity';
     if (['plane', 'coffee', 'hotel'].includes(icon)) {
-      return 'bg-[#E4EEF8] border-[#CCE0F3]'; // 藍色
+      return 'bg-[#E4EEF8] border-[#CCE0F3]';
     }
     if (icon === 'guide') {
-      return 'bg-[#EBF7EE] border-[#CDEBD4]'; // 綠色
+      return 'bg-[#EBF7EE] border-[#CDEBD4]';
     }
-    return 'bg-[#FFF6E5] border-[#FDE5BE]'; // 黃色
+    return 'bg-[#FFF6E5] border-[#FDE5BE]';
   };
 
-  // 取得整份行程中出現的活動類別，動態輸出圖例
-  const allEvents = Object.values(displayData?.itinerary || {}).flatMap(d => d.events || []);
+  const allEvents = Object.values(displayData?.itinerary || {}).flatMap(dObj => dObj.events || []);
   const hasTripEvents = allEvents.some(e => ['plane', 'coffee', 'hotel'].includes(e.icon));
   const hasVisitEvents = allEvents.some(e => ['activity', 'pin', undefined, ''].includes(e.icon));
   const hasGuideEvents = allEvents.some(e => e.icon === 'guide');
+
+  const navItems = [
+    { id: 'itinerary', icon: Calendar, label: '行程議程', shortLabel: '行程' },
+    { id: 'checklist', icon: CheckSquare, label: '行前裝備', shortLabel: '裝備' },
+    { id: 'contact', icon: Info, label: '資訊與聯絡', shortLabel: '資訊' }
+  ];
 
   const renderContent = () => {
     switch (activeTab) {
       case 'itinerary':
         return (
-          <div className="p-4 animate-in fade-in duration-300 pb-20">
-            {isAdmin && (
-              <div className="bg-[#F8FAFC] border-2 border-[#2563EB] p-4 rounded mb-6 shadow-sm space-y-3 font-mono">
-                <div className="text-xs font-bold text-[#1E293B] border-b border-gray-200 pb-2 flex items-center justify-between">
-                  <span className="flex items-center"><Edit3 size={16} className="mr-1.5 text-[#2563EB]" /> 🔧 管理員：展會基本資訊設定</span>
-                  <span className="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-bold">目前行程代碼: {currentTourId}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[10px] text-gray-500 block mb-0.5">品牌名稱</label>
-                    <input className="w-full text-xs border rounded p-1 bg-white font-bold" value={editData?.brandName || ""} onChange={(e) => setEditData({...editData, brandName: e.target.value})} />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 block mb-0.5">展會日期</label>
-                    <input className="w-full text-xs border rounded p-1 bg-white" value={editData?.eventDate || ""} onChange={(e) => setEditData({...editData, eventDate: e.target.value})} />
-                  </div>
-                </div>
-                <div>
-                  <label className="text-[10px] text-gray-500 block mb-0.5">活動大標題</label>
-                  <input className="w-full text-xs border rounded p-1 bg-white font-bold" value={editData?.eventTitle || ""} onChange={(e) => setEditData({...editData, eventTitle: e.target.value})} />
-                </div>
-                <div>
-                  <label className="text-[10px] text-gray-500 block mb-0.5">展覽地點</label>
-                  <input className="w-full text-xs border rounded p-1 bg-white" value={editData?.eventLocation || ""} onChange={(e) => setEditData({...editData, eventLocation: e.target.value})} />
-                </div>
-              </div>
-            )}
-
-            <div className="bg-[#1A2332] text-[#E2E8F0] p-5 rounded shadow-md border-l-4 border-[#3B82F6] mb-6 relative overflow-hidden font-mono">
-              <div className="relative z-10">
-                <div className="text-[10px] tracking-widest text-[#60A5FA] mb-1">EQUITY RESEARCH // 2026</div>
-                <h2 className="text-xl font-black tracking-tight">{displayData?.eventTitle}</h2>
-                <div className="flex items-center text-xs opacity-80 mt-3">
-                  <MapPin size={13} className="mr-1 text-[#60A5FA] shrink-0" />
-                  <span>{displayData?.eventLocation}</span>
-                </div>
-                <div className="text-xs opacity-70 mt-0.5">{displayData?.eventDate}</div>
-              </div>
-            </div>
-
-            <div className="flex justify-between items-center mb-2">
-              <div>
-                <div className="text-[10px] font-mono text-[#2563EB] font-bold tracking-widest">TIMELINE</div>
-                <h2 className="text-xl font-black text-[#0F172A] font-mono">行程議程總覽</h2>
-              </div>
-            </div>
-            
-            <p className="text-[11px] text-gray-500 mb-4 font-mono">
-              {isAdmin ? "🔧 管理員模式：可編輯標題、用上下箭頭調整順序。" : "點擊下方日期檢視當日詳細參訪與會議安排。"}
-            </p>
-
-            {/* 日期列 */}
-            <div className="sticky top-14 z-40 bg-[#F8FAFC] border-2 border-[#CBD5E1] rounded-lg p-1.5 flex items-center mb-4 shadow-xl gap-1 overflow-x-auto max-w-full scrollbar-none">
-              {Object.keys(displayData?.itinerary || {}).map((dayNumStr) => {
-                const dayNum = Number(dayNumStr);
-                const dayInfo = displayData?.itinerary?.[dayNum] || {};
-                return (
-                  <div key={dayNum} className="relative group shrink-0">
-                    <button 
-                      onClick={() => setSelectedDay(dayNum)} 
-                      className={`flex flex-col items-center py-1 px-2.5 rounded transition-all font-mono focus:outline-none focus:ring-0 shrink-0 ${
-                        selectedDay === dayNum ? 'bg-[#1E293B] text-white shadow' : 'text-[#475569] hover:text-[#0F172A] bg-white border border-gray-200'
-                      }`}
-                    >
-                      <span className="text-[8px] opacity-80">D-{dayNum}</span>
-                      {isAdmin ? (
-                        <div className="space-y-0.5 text-center">
-                          <input className="w-9 text-center text-[10px] font-black bg-white border rounded text-[#1E293B] focus:outline-none" value={dayInfo.date} onChange={(e) => {
-                            const newItin = {...editData.itinerary};
-                            newItin[dayNum].date = e.target.value;
-                            setEditData({...editData, itinerary: newItin});
-                          }} />
-                          <input className="w-9 text-center text-[8px] bg-white border rounded text-gray-500 focus:outline-none" value={dayInfo.weekday} onChange={(e) => {
-                            const newItin = {...editData.itinerary};
-                            newItin[dayNum].weekday = e.target.value;
-                            setEditData({...editData, itinerary: newItin});
-                          }} />
-                        </div>
-                      ) : (
-                        <>
-                          <span className="text-[11px] font-black">{dayInfo?.date}</span>
-                          <span className="text-[8px] opacity-70">{dayInfo?.weekday}</span>
-                        </>
-                      )}
-                    </button>
-                    {isAdmin && dayNum !== 1 && (
-                      <button onClick={() => removeDay(dayNum)} className="absolute -top-1 -right-1 bg-red-600 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity shadow">
-                        <Trash2 size={9} />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-
-              {isAdmin && (
-                <button onClick={addDay} className="flex flex-col items-center justify-center py-2 px-2.5 rounded text-[#334155] bg-white hover:bg-gray-50 border border-dashed border-[#2563EB] shrink-0 font-mono shadow-sm">
-                  <PlusCircle size={14} />
-                  <span className="text-[8px] font-bold mt-0.5">+ 天數</span>
-                </button>
-              )}
-            </div>
-
-            <div className="text-center border-b border-[#CBD5E1] pb-4 mb-5">
-              <span className="bg-[#1E293B] text-white font-mono text-[9px] font-bold px-2.5 py-0.5 rounded mb-1.5 inline-block tracking-wider">DAY {selectedDay}</span>
-              {isAdmin ? (
-                <input className="w-3/4 mx-auto text-center text-base font-bold text-[#0F172A] border-b border-dashed border-gray-400 bg-transparent focus:outline-none block font-mono" value={currentDay?.title || ""} onChange={(e) => {
-                  const newItin = {...editData.itinerary};
-                  newItin[selectedDay].title = e.target.value;
-                  setEditData({...editData, itinerary: newItin});
-                }} placeholder="輸入行程主題" />
-              ) : (
-                <h3 className="text-base font-bold text-[#0F172A] font-mono">{currentDay?.title}</h3>
-              )}
-            </div>
-
-            <div className="relative">
-              {currentDay?.events && currentDay.events.length > 0 ? currentDay.events.map((ev, idx) => {
-                return (
-                  <div key={idx} className="flex mb-5 relative group font-mono">
-                    {idx !== currentDay.events.length - 1 && <div className="absolute left-[66px] top-6 bottom-[-24px] w-[2px] bg-[#CBD5E1] z-0"></div>}
-                    
-                    <div className="w-14 shrink-0 text-right pr-2.5 pt-3">
-                      {isAdmin ? (
-                        <div className="space-y-1">
-                          <input className="w-full text-right text-xs font-black text-[#0F172A] border border-gray-300 rounded px-1 bg-white" value={ev?.time || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'time', e.target.value)} placeholder="09:00" />
-                          <input className="w-full text-right text-[9px] text-gray-500 border border-gray-300 rounded px-1 bg-white" value={ev?.endTime || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'endTime', e.target.value)} placeholder="結束" />
-                        </div>
-                      ) : (
-                        <>
-                          <div className="text-xs font-black text-[#0F172A]">{ev?.time}</div>
-                          {ev?.endTime && <div className="text-[9px] text-gray-500">— {ev.endTime}</div>}
-                        </>
-                      )}
+          <div className={`p-4 ${d('lg:p-6')} animate-in fade-in duration-300 pb-20 ${d('lg:pb-8')}`}>
+            <div className={`flex flex-col ${d('lg:flex-row lg:items-start lg:gap-6')}`}>
+              
+              {/* ===== 左側欄（電腦版固定側邊欄：活動看板 + 行程基本設定 + 直式天數列） ===== */}
+              <div className={`w-full ${d(`lg:w-[320px] xl:w-[360px] shrink-0 lg:sticky ${isAdmin ? 'lg:top-[118px]' : 'lg:top-[70px]'} space-y-4`)}`}>
+                
+                {/* 活動主題看板 */}
+                <div className="bg-[#1A2332] text-[#E2E8F0] p-5 rounded-lg shadow-md border-l-4 border-[#3B82F6] relative overflow-hidden font-mono mb-4 lg:mb-0">
+                  <div className="relative z-10">
+                    <div className="text-[10px] tracking-widest text-[#60A5FA] mb-1">EQUITY RESEARCH // 2026</div>
+                    <h2 className="text-xl font-black tracking-tight">{displayData?.eventTitle}</h2>
+                    <div className="flex items-center text-xs opacity-80 mt-3">
+                      <MapPin size={13} className="mr-1 text-[#60A5FA] shrink-0" />
+                      <span>{displayData?.eventLocation}</span>
                     </div>
-                    
-                    <div className="w-4 flex justify-center pt-3.5 relative z-10 shrink-0">
-                      <div className="w-2.5 h-2.5 rounded-full border-2 border-[#2563EB] bg-white"></div>
+                    <div className="text-xs opacity-70 mt-0.5">{displayData?.eventDate}</div>
+                  </div>
+                </div>
+
+                {/* 管理員：展會基本資訊設定 */}
+                {isAdmin && (
+                  <div className="bg-white border-2 border-[#2563EB] p-4 rounded-lg shadow-sm space-y-3 font-mono mb-4 lg:mb-0">
+                    <div className="text-xs font-bold text-[#1E293B] border-b border-gray-200 pb-2 flex items-center justify-between gap-2">
+                      <span className="flex items-center"><Edit3 size={15} className="mr-1.5 text-[#2563EB] shrink-0" /> 展會基本設定</span>
+                      <span className="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-bold truncate">{currentTourId}</span>
                     </div>
-                    
-                    <div className={`flex-1 ml-2.5 bg-white border ${isAdmin ? 'border-[#2563EB]' : 'border-[#CBD5E1]'} rounded p-3.5 shadow-sm relative`}>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] text-gray-500 block mb-0.5">品牌名稱</label>
+                        <input className="w-full text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white font-bold focus:outline-none focus:border-[#2563EB]" value={editData?.brandName || ""} onChange={(e) => setEditData({...editData, brandName: e.target.value})} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 block mb-0.5">展會日期</label>
+                        <input className="w-full text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#2563EB]" value={editData?.eventDate || ""} onChange={(e) => setEditData({...editData, eventDate: e.target.value})} />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-gray-500 block mb-0.5">活動大標題</label>
+                      <input className="w-full text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white font-bold focus:outline-none focus:border-[#2563EB]" value={editData?.eventTitle || ""} onChange={(e) => setEditData({...editData, eventTitle: e.target.value})} />
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-gray-500 block mb-0.5">展覽地點</label>
+                      <input className="w-full text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#2563EB]" value={editData?.eventLocation || ""} onChange={(e) => setEditData({...editData, eventLocation: e.target.value})} />
+                    </div>
+                  </div>
+                )}
+
+                {/* 電腦版直式天數切換清單 */}
+                {!forceMobileView && (
+                  <div className="hidden lg:block bg-white border border-[#CBD5E1] rounded-lg p-3 shadow-sm font-mono">
+                    <div className="flex items-center justify-between border-b border-gray-200 pb-2 mb-2.5">
+                      <span className="text-[11px] font-black text-[#0F172A] tracking-wider">SCHEDULE DAYS ({sortedDayKeys.length} 天)</span>
                       {isAdmin && (
-                        <div className="absolute top-2 right-2 flex items-center gap-1">
-                          <div className="flex bg-gray-100 rounded border border-gray-300 overflow-hidden">
-                            <button onClick={() => moveEvent(selectedDay, idx, 'up')} disabled={idx === 0} title="往上移" className="p-1 hover:bg-gray-200 text-gray-700 disabled:opacity-30 border-r border-gray-300">
-                              <ArrowUp size={13} />
-                            </button>
-                            <button onClick={() => moveEvent(selectedDay, idx)} disabled={idx === currentDay.events.length - 1} title="往下移" className="p-1 hover:bg-gray-200 text-gray-700 disabled:opacity-30">
-                              <ArrowDown size={13} />
-                            </button>
-                          </div>
-
-                          <button onClick={() => removeEvent(selectedDay, idx)} className="text-red-600 hover:text-red-800 p-1 bg-red-50 rounded">
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
+                        <button onClick={addDay} className="text-[11px] font-bold text-[#2563EB] hover:bg-blue-50 px-2 py-0.5 rounded border border-dashed border-[#2563EB] flex items-center">
+                          <PlusCircle size={12} className="mr-1" /> 新增天數
+                        </button>
                       )}
-
-                      <div className="flex items-start">
-                        <div className="bg-[#F1F5F9] text-[#1E293B] p-2 rounded mr-2.5 shrink-0">
-                          {isAdmin ? (
-                            <select className="bg-transparent text-xs text-[#1E293B] focus:outline-none font-mono" value={ev?.icon || "activity"} onChange={(e) => handleEventChange(selectedDay, idx, 'icon', e.target.value)}>
-                              <option value="activity">📅 活動</option>
-                              <option value="pin">📍 地標</option>
-                              <option value="coffee">☕ 餐飲</option>
-                              <option value="hotel">🏨 飯店</option>
-                              <option value="plane">✈️ 班機</option>
-                              <option value="guide">🚩 導覽</option>
-                            </select>
-                          ) : getEventIcon(ev?.icon)}
-                        </div>
-                        
-                        <div className="flex-1 w-full mr-3">
-                          {isAdmin ? (
-                            <div className="space-y-1.5 w-full pt-8">
-                              <input className="w-full font-bold text-[#0F172A] border-b border-gray-200 bg-[#F8FAFC] px-1 text-xs" value={ev?.title || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'title', e.target.value)} placeholder="主標題 (公司/參訪名稱)" />
-                              
-                              {/* 支援換行排版的副標題 Textarea */}
-                              <textarea 
-                                className="w-full text-[11px] text-gray-700 border border-gray-300 rounded bg-[#F8FAFC] p-1.5 focus:bg-white focus:outline-none" 
-                                rows="2"
-                                value={ev?.subtitle || ""} 
-                                onChange={(e) => handleEventChange(selectedDay, idx, 'subtitle', e.target.value)} 
-                                placeholder="副標題 (可直接按 Enter 換行，例如接洽窗口與職稱)" 
-                              />
-
-                              <input className="w-full text-[10px] text-gray-500 border-b border-gray-200 bg-[#F8FAFC] px-1" value={ev?.note || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'note', e.target.value)} placeholder="地址或備註" />
-                              
-                              <div className="pt-1.5 mt-1.5 border-t border-dashed border-gray-200 space-y-1.5">
-                                <input className="w-full text-[10px] border border-gray-300 rounded px-1.5 py-0.5 bg-white" value={ev?.mapUrl || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'mapUrl', e.target.value)} placeholder="Google Maps 連結" />
-                                
-                                <div className="space-y-1 pt-1">
-                                  <div className="text-[10px] font-bold text-[#2563EB]">附件列表：</div>
-                                  {(ev?.attachments || [{ name: "", url: "" }]).map((att, attIdx) => (
-                                    <div key={attIdx} className="flex items-center gap-1">
-                                      <input 
-                                        className="w-1/3 text-[10px] border border-gray-300 rounded px-1.5 py-0.5 bg-white font-bold" 
-                                        value={att?.name || ""} 
-                                        onChange={(e) => handleAttachmentChange(selectedDay, idx, attIdx, 'name', e.target.value)} 
-                                        placeholder="預覽名稱 (如手冊)" 
-                                      />
-                                      <input 
-                                        className="flex-1 text-[10px] border border-gray-300 rounded px-1.5 py-0.5 bg-white" 
-                                        value={att?.url || ""} 
-                                        onChange={(e) => handleAttachmentChange(selectedDay, idx, attIdx, 'url', e.target.value)} 
-                                        placeholder="網址" 
-                                      />
-                                      <button onClick={() => removeAttachment(selectedDay, idx, attIdx)} className="text-red-600 p-0.5 bg-red-50 rounded">
-                                        <Trash2 size={12} />
-                                      </button>
-                                    </div>
-                                  ))}
-                                  <button onClick={() => addAttachment(selectedDay, idx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded border border-blue-200 border-dashed mt-1">
-                                    + 新增附件
-                                  </button>
-                                </div>
-
-                                <div className="space-y-1.5 pt-2 border-t border-gray-200">
-                                  <div className="text-[10px] font-bold text-[#2563EB]">路線圖 / 照片 (點擊直接選取手機或電腦圖片)：</div>
-                                  {(ev?.files || []).map((file, fIdx) => (
-                                    <div key={fIdx} className="flex items-center justify-between bg-gray-50 border rounded px-2 py-1 text-[10px]">
-                                      <span className="font-bold truncate max-w-[180px]">🖼️ {file.name}</span>
-                                      <button onClick={() => removeFile(selectedDay, idx, fIdx)} className="text-red-600 p-0.5 bg-red-50 rounded">
-                                        <Trash2 size={12} />
-                                      </button>
-                                    </div>
-                                  ))}
-                                  <label className="inline-flex items-center text-[10px] font-bold text-white bg-[#2563EB] hover:bg-[#1D4ED8] px-3 py-1.5 rounded-lg shadow-sm cursor-pointer transition-all">
-                                    {uploadingIndex === idx ? (
-                                      <>
-                                        <Loader2 size={12} className="mr-1.5 animate-spin" /> 優化處理中...
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Upload size={12} className="mr-1.5" /> ＋ 選擇圖片自動加入
-                                      </>
-                                    )}
-                                    <input 
-                                      type="file" 
-                                      accept="image/*"
-                                      className="hidden" 
-                                      disabled={uploadingIndex !== null}
-                                      onChange={(e) => handleFileUpload(selectedDay, idx, e)} 
+                    </div>
+                    <div className="space-y-1.5 max-h-[46vh] overflow-y-auto pr-0.5">
+                      {sortedDayKeys.map((dayNum) => {
+                        const dayInfo = displayData?.itinerary?.[dayNum] || {};
+                        const isSelected = selectedDay === dayNum;
+                        const evCount = (dayInfo?.events || []).length;
+                        return (
+                          <div
+                            key={dayNum}
+                            onClick={() => setSelectedDay(dayNum)}
+                            className={`relative group rounded-lg p-2.5 cursor-pointer transition-all border ${
+                              isSelected
+                                ? 'bg-[#1E293B] text-white border-[#1E293B] shadow'
+                                : 'bg-[#F8FAFC] text-[#334155] border-gray-200 hover:border-[#2563EB] hover:bg-white'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className={`text-[10px] font-black px-1.5 py-0.5 rounded shrink-0 ${isSelected ? 'bg-[#3B82F6] text-white' : 'bg-slate-200 text-slate-700'}`}>
+                                  D{dayNum}
+                                </span>
+                                {isAdmin ? (
+                                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                    <input
+                                      className="w-12 text-center text-[11px] font-black bg-white border border-gray-300 rounded px-1 py-0.5 text-[#0F172A]"
+                                      value={dayInfo.date || ""}
+                                      onChange={(e) => {
+                                        const newItin = { ...editData.itinerary };
+                                        newItin[dayNum] = { ...newItin[dayNum], date: e.target.value };
+                                        setEditData({ ...editData, itinerary: newItin });
+                                      }}
                                     />
-                                  </label>
-                                </div>
-
-                                <div className="space-y-2 pt-2 border-t border-gray-200">
-                                  <div className="text-[10px] font-bold text-[#2563EB]">路線引導 / 文字筆記：</div>
-                                  {(ev?.notes || []).map((note, noteIdx) => (
-                                    <div key={noteIdx} className="bg-[#F8FAFC] p-2.5 rounded border border-gray-200 space-y-1.5">
-                                      <div className="flex items-center gap-1">
-                                        <input 
-                                          className="flex-1 text-[11px] font-bold border border-gray-300 rounded px-1.5 py-0.5 bg-white text-[#0F172A]" 
-                                          value={note?.title || ""} 
-                                          onChange={(e) => handleNoteChange(selectedDay, idx, noteIdx, 'title', e.target.value)} 
-                                          placeholder="按鈕名稱 (例如: 接待辦理方式)" 
-                                        />
-                                        <button onClick={() => removeNote(selectedDay, idx, noteIdx)} className="text-red-600 p-1 bg-red-50 rounded">
-                                          <Trash2 size={12} />
-                                        </button>
-                                      </div>
-                                      <textarea 
-                                        className="w-full text-[10px] border border-gray-300 rounded p-1.5 bg-white" 
-                                        rows="3"
-                                        value={note?.content || ""} 
-                                        onChange={(e) => handleNoteChange(selectedDay, idx, noteIdx, 'content', e.target.value)} 
-                                        placeholder="輸入詳細文字路線指引說明..." 
-                                      />
-                                    </div>
-                                  ))}
-                                  <button onClick={() => addNote(selectedDay, idx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 px-2 py-1 rounded border border-blue-200 border-dashed mt-1">
-                                    + 新增路線筆記
-                                  </button>
-                                </div>
-
-                                <div className="pt-2 border-t border-gray-200 space-y-2">
-                                  <label className="flex items-center text-xs font-bold text-[#2563EB] cursor-pointer">
-                                    <input 
-                                      type="checkbox" 
-                                      className="mr-1.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
-                                      checked={ev?.showResearch || false}
-                                      onChange={(e) => handleEventChange(selectedDay, idx, 'showResearch', e.target.checked)}
+                                    <input
+                                      className="w-10 text-center text-[10px] bg-white border border-gray-300 rounded px-1 py-0.5 text-gray-600"
+                                      value={dayInfo.weekday || ""}
+                                      onChange={(e) => {
+                                        const newItin = { ...editData.itinerary };
+                                        newItin[dayNum] = { ...newItin[dayNum], weekday: e.target.value };
+                                        setEditData({ ...editData, itinerary: newItin });
+                                      }}
                                     />
-                                    📌 啟用研究重點與預計 QA 欄位
-                                  </label>
-
-                                  {ev?.showResearch && (
-                                    <div className="space-y-2 bg-[#F8FAFC] p-2 rounded border border-blue-100">
-                                      <div>
-                                        <label className="text-[9px] font-bold text-gray-500 block mb-0.5">研究重點內容：</label>
-                                        <textarea 
-                                          className="w-full text-[11px] border rounded p-1 bg-white" 
-                                          rows="2"
-                                          value={ev?.researchPoint || ""} 
-                                          onChange={(e) => handleEventChange(selectedDay, idx, 'researchPoint', e.target.value)}
-                                          placeholder="請輸入重點摘要..."
-                                        />
-                                      </div>
-                                      <div>
-                                        <label className="text-[9px] font-bold text-gray-500 block mb-0.5">預計 QA 內容：</label>
-                                        <textarea 
-                                          className="w-full text-[11px] border rounded p-1 bg-white" 
-                                          rows="2"
-                                          value={ev?.researchQA || ""} 
-                                          onChange={(e) => handleEventChange(selectedDay, idx, 'researchQA', e.target.value)}
-                                          placeholder="請輸入預計 QA..."
-                                        />
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-
+                                  </div>
+                                ) : (
+                                  <span className="text-xs font-black shrink-0">{dayInfo?.date} <span className="text-[10px] opacity-75">({dayInfo?.weekday})</span></span>
+                                )}
                               </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded ${isSelected ? 'bg-white/15 text-blue-200' : 'bg-gray-200/70 text-gray-500'}`}>
+                                  {evCount} 項
+                                </span>
+                                {isAdmin && dayNum !== 1 && (
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); removeDay(dayNum); }}
+                                    title={`刪除 DAY ${dayNum}`}
+                                    className="bg-red-500/90 hover:bg-red-600 text-white rounded p-1 transition-opacity"
+                                  >
+                                    <Trash2 size={11} />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <div className={`text-[11px] mt-1 truncate ${isSelected ? 'text-slate-200' : 'text-gray-500'}`}>
+                              {dayInfo?.title || '未命名主題'}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* ===== 右側主工作區（議程時間軸與雙欄卡片編輯器） ===== */}
+              <div className="flex-1 min-w-0">
+                <div className="flex justify-between items-center mb-2">
+                  <div>
+                    <div className="text-[10px] font-mono text-[#2563EB] font-bold tracking-widest">TIMELINE</div>
+                    <h2 className={`text-xl ${d('lg:text-2xl')} font-black text-[#0F172A] font-mono`}>行程議程總覽</h2>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      onClick={() => addEvent(selectedDay)}
+                      className={`hidden ${d('lg:inline-flex')} items-center text-xs font-bold text-white bg-[#2563EB] hover:bg-[#1D4ED8] px-3.5 py-2 rounded-lg shadow-sm font-mono transition-colors`}
+                    >
+                      <PlusCircle size={15} className="mr-1.5" /> 新增 DAY {selectedDay} 活動
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-gray-500 mb-4 font-mono">
+                  {isAdmin ? "🔧 管理員模式：電腦版已展開為左右雙欄表單，可直接編輯各欄位並用箭頭調整順序。" : "點擊日期檢視當日詳細參訪與會議安排。"}
+                </p>
+
+                {/* 手機版（或手機預覽）水平日期列 */}
+                <div className={`${d('lg:hidden')} sticky top-14 z-40 bg-[#F8FAFC] border-2 border-[#CBD5E1] rounded-lg p-1.5 flex items-center mb-4 shadow-xl gap-1 overflow-x-auto max-w-full scrollbar-none`}>
+                  {sortedDayKeys.map((dayNum) => {
+                    const dayInfo = displayData?.itinerary?.[dayNum] || {};
+                    return (
+                      <div key={dayNum} className="relative group shrink-0">
+                        <button 
+                          onClick={() => setSelectedDay(dayNum)} 
+                          className={`flex flex-col items-center py-1 px-2.5 rounded transition-all font-mono focus:outline-none focus:ring-0 shrink-0 ${
+                            selectedDay === dayNum ? 'bg-[#1E293B] text-white shadow' : 'text-[#475569] hover:text-[#0F172A] bg-white border border-gray-200'
+                          }`}
+                        >
+                          <span className="text-[8px] opacity-80">D-{dayNum}</span>
+                          {isAdmin ? (
+                            <div className="space-y-0.5 text-center" onClick={(e) => e.stopPropagation()}>
+                              <input className="w-9 text-center text-[10px] font-black bg-white border rounded text-[#1E293B] focus:outline-none" value={dayInfo.date || ""} onChange={(e) => {
+                                const newItin = {...editData.itinerary};
+                                newItin[dayNum] = { ...newItin[dayNum], date: e.target.value };
+                                setEditData({...editData, itinerary: newItin});
+                              }} />
+                              <input className="w-9 text-center text-[8px] bg-white border rounded text-gray-500 focus:outline-none" value={dayInfo.weekday || ""} onChange={(e) => {
+                                const newItin = {...editData.itinerary};
+                                newItin[dayNum] = { ...newItin[dayNum], weekday: e.target.value };
+                                setEditData({...editData, itinerary: newItin});
+                              }} />
                             </div>
                           ) : (
                             <>
-                              <div className="font-bold text-[#0F172A] text-xs">{ev?.title}</div>
-                              {ev?.subtitle && <div className="text-[11px] text-gray-600 mt-0.5 whitespace-pre-line leading-relaxed">{ev.subtitle}</div>}
-                              {ev?.note && <div className="text-[10px] text-[#2563EB] mt-1 font-sans">{ev.note}</div>}
+                              <span className="text-[11px] font-black">{dayInfo?.date}</span>
+                              <span className="text-[8px] opacity-70">{dayInfo?.weekday}</span>
+                            </>
+                          )}
+                        </button>
+                        {isAdmin && dayNum !== 1 && (
+                          <button onClick={() => removeDay(dayNum)} className="absolute -top-1 -right-1 bg-red-600 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity shadow">
+                            <Trash2 size={9} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {isAdmin && (
+                    <button onClick={addDay} className="flex flex-col items-center justify-center py-2 px-2.5 rounded text-[#334155] bg-white hover:bg-gray-50 border border-dashed border-[#2563EB] shrink-0 font-mono shadow-sm">
+                      <PlusCircle size={14} />
+                      <span className="text-[8px] font-bold mt-0.5">+ 天數</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* 當日主題標題列 */}
+                <div className={`text-center ${d('lg:text-left lg:flex lg:items-center lg:gap-3 lg:bg-white lg:border lg:border-[#CBD5E1] lg:rounded-lg lg:px-4 lg:py-3')} border-b border-[#CBD5E1] pb-4 mb-5`}>
+                  <span className="bg-[#1E293B] text-white font-mono text-[10px] font-bold px-2.5 py-1 rounded mb-1.5 lg:mb-0 inline-block tracking-wider shrink-0">
+                    DAY {selectedDay} · {currentDay?.date} ({currentDay?.weekday})
+                  </span>
+                  {isAdmin ? (
+                    <input
+                      className={`w-3/4 ${d('lg:w-full lg:text-left')} mx-auto text-center text-base font-bold text-[#0F172A] border-b border-dashed border-gray-400 bg-transparent focus:outline-none focus:border-[#2563EB] block font-mono`}
+                      value={currentDay?.title || ""}
+                      onChange={(e) => {
+                        const newItin = {...editData.itinerary};
+                        newItin[selectedDay] = { ...newItin[selectedDay], title: e.target.value };
+                        setEditData({...editData, itinerary: newItin});
+                      }}
+                      placeholder="輸入當日行程主題"
+                    />
+                  ) : (
+                    <h3 className="text-base font-bold text-[#0F172A] font-mono">{currentDay?.title}</h3>
+                  )}
+                </div>
+
+                {/* 當日活動清單 */}
+                <div className="relative">
+                  {currentDay?.events && currentDay.events.length > 0 ? currentDay.events.map((ev, idx) => {
+                    return (
+                      <div key={idx} className="flex mb-5 relative group font-mono">
+                        {idx !== currentDay.events.length - 1 && (
+                          <div className={`absolute left-[66px] ${d('lg:left-[88px]')} top-6 bottom-[-24px] w-[2px] bg-[#CBD5E1] z-0`}></div>
+                        )}
+                        
+                        {/* 時間欄 */}
+                        <div className={`w-14 ${d('lg:w-20')} shrink-0 text-right pr-2.5 pt-3`}>
+                          {isAdmin ? (
+                            <div className="space-y-1">
+                              <input className="w-full text-right text-xs font-black text-[#0F172A] border border-gray-300 rounded px-1.5 py-0.5 bg-white" value={ev?.time || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'time', e.target.value)} placeholder="09:00" />
+                              <input className="w-full text-right text-[10px] text-gray-500 border border-gray-300 rounded px-1.5 py-0.5 bg-white" value={ev?.endTime || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'endTime', e.target.value)} placeholder="結束" />
+                            </div>
+                          ) : (
+                            <>
+                              <div className={`text-xs ${d('lg:text-sm')} font-black text-[#0F172A]`}>{ev?.time}</div>
+                              {ev?.endTime && <div className="text-[10px] text-gray-500">— {ev.endTime}</div>}
+                            </>
+                          )}
+                        </div>
+                        
+                        {/* 時間節點 */}
+                        <div className="w-4 flex justify-center pt-3.5 relative z-10 shrink-0">
+                          <div className="w-2.5 h-2.5 rounded-full border-2 border-[#2563EB] bg-white"></div>
+                        </div>
+                        
+                        {/* 活動卡片主體 */}
+                        <div className={`flex-1 min-w-0 ml-2.5 bg-white border ${isAdmin ? 'border-[#2563EB] shadow-md' : 'border-[#CBD5E1] shadow-sm'} rounded-lg p-3.5 ${d('lg:p-4')} relative`}>
+                          {isAdmin ? (
+                            /* ===== 管理員編輯模式：頂部工具列 + 電腦版左右雙欄 ===== */
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-200">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-black bg-[#1E293B] text-white px-2 py-0.5 rounded">#{idx + 1}</span>
+                                  <select className="bg-[#F1F5F9] border border-gray-300 rounded px-2 py-1 text-xs font-bold text-[#1E293B] focus:outline-none focus:border-[#2563EB] font-mono" value={ev?.icon || "activity"} onChange={(e) => handleEventChange(selectedDay, idx, 'icon', e.target.value)}>
+                                    <option value="activity">📅 活動 / 拜訪</option>
+                                    <option value="pin">📍 地標 / 集合</option>
+                                    <option value="coffee">☕ 餐飲</option>
+                                    <option value="hotel">🏨 飯店</option>
+                                    <option value="plane">✈️ 班機</option>
+                                    <option value="guide">🚩 導覽 / 展會</option>
+                                  </select>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <div className="flex bg-gray-100 rounded border border-gray-300 overflow-hidden">
+                                    <button onClick={() => moveEvent(selectedDay, idx, 'up')} disabled={idx === 0} title="往上移" className="p-1.5 hover:bg-gray-200 text-gray-700 disabled:opacity-30 border-r border-gray-300">
+                                      <ArrowUp size={13} />
+                                    </button>
+                                    <button onClick={() => moveEvent(selectedDay, idx, 'down')} disabled={idx === currentDay.events.length - 1} title="往下移" className="p-1.5 hover:bg-gray-200 text-gray-700 disabled:opacity-30">
+                                      <ArrowDown size={13} />
+                                    </button>
+                                  </div>
+                                  <button onClick={() => removeEvent(selectedDay, idx)} title="刪除此活動" className="text-red-600 hover:text-red-800 hover:bg-red-100 p-1.5 bg-red-50 rounded border border-red-200">
+                                    <Trash2 size={13} />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className={`grid grid-cols-1 ${d('lg:grid-cols-12 lg:gap-5')} gap-3`}>
+                                {/* 編輯左欄：基本資訊 */}
+                                <div className={`${d('lg:col-span-6')} space-y-2.5`}>
+                                  <div>
+                                    <label className="text-[10px] font-bold text-gray-500 block mb-0.5">主標題 (公司 / 參訪名稱)</label>
+                                    <input className="w-full font-bold text-[#0F172A] border border-gray-300 rounded bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none px-2 py-1.5 text-xs" value={ev?.title || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'title', e.target.value)} placeholder="主標題 (公司/參訪名稱)" />
+                                  </div>
+                                  <div>
+                                    <label className="text-[10px] font-bold text-gray-500 block mb-0.5">副標題 / 接洽窗口 (可按 Enter 換行)</label>
+                                    <textarea 
+                                      className="w-full text-xs text-gray-700 border border-gray-300 rounded bg-[#F8FAFC] p-2 focus:bg-white focus:border-[#2563EB] focus:outline-none" 
+                                      rows="3"
+                                      value={ev?.subtitle || ""} 
+                                      onChange={(e) => handleEventChange(selectedDay, idx, 'subtitle', e.target.value)} 
+                                      placeholder="副標題 (可直接按 Enter 換行，例如接洽窗口與職稱)" 
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="text-[10px] font-bold text-gray-500 block mb-0.5">地址或備註</label>
+                                    <input className="w-full text-xs text-gray-700 border border-gray-300 rounded bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none px-2 py-1.5" value={ev?.note || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'note', e.target.value)} placeholder="地址或備註" />
+                                  </div>
+                                  <div>
+                                    <label className="text-[10px] font-bold text-gray-500 block mb-0.5">Google Maps 連結</label>
+                                    <input className="w-full text-xs border border-gray-300 rounded px-2 py-1.5 bg-white focus:border-[#2563EB] focus:outline-none" value={ev?.mapUrl || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'mapUrl', e.target.value)} placeholder="https://maps.app.goo.gl/..." />
+                                  </div>
+                                </div>
+
+                                {/* 編輯右欄：附件、圖片、路線筆記、研究重點與 QA */}
+                                <div className={`${d('lg:col-span-6 lg:border-l lg:border-gray-200 lg:pl-5')} space-y-3 pt-2 ${d('lg:pt-0')} border-t ${d('lg:border-t-0')} border-dashed border-gray-200`}>
+                                  {/* 附件列表 */}
+                                  <div className="space-y-1.5">
+                                    <div className="text-[10px] font-bold text-[#2563EB]">附件 / 報告連結：</div>
+                                    {(ev?.attachments || [{ name: "", url: "" }]).map((att, attIdx) => (
+                                      <div key={attIdx} className="flex items-center gap-1.5">
+                                        <input 
+                                          className="w-1/3 text-[11px] border border-gray-300 rounded px-2 py-1 bg-white font-bold" 
+                                          value={att?.name || ""} 
+                                          onChange={(e) => handleAttachmentChange(selectedDay, idx, attIdx, 'name', e.target.value)} 
+                                          placeholder="名稱 (如手冊)" 
+                                        />
+                                        <input 
+                                          className="flex-1 text-[11px] border border-gray-300 rounded px-2 py-1 bg-white" 
+                                          value={att?.url || ""} 
+                                          onChange={(e) => handleAttachmentChange(selectedDay, idx, attIdx, 'url', e.target.value)} 
+                                          placeholder="網址" 
+                                        />
+                                        <button onClick={() => removeAttachment(selectedDay, idx, attIdx)} className="text-red-600 p-1 bg-red-50 hover:bg-red-100 rounded">
+                                          <Trash2 size={12} />
+                                        </button>
+                                      </div>
+                                    ))}
+                                    <button onClick={() => addAttachment(selectedDay, idx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded border border-blue-200 border-dashed">
+                                      + 新增附件
+                                    </button>
+                                  </div>
+
+                                  {/* 路線圖 / 照片 */}
+                                  <div className="space-y-1.5 pt-2 border-t border-gray-200">
+                                    <div className="text-[10px] font-bold text-[#2563EB]">路線圖 / 照片：</div>
+                                    {(ev?.files || []).map((file, fIdx) => (
+                                      <div key={fIdx} className="flex items-center justify-between bg-gray-50 border rounded px-2 py-1 text-[11px]">
+                                        <span className="font-bold truncate max-w-[240px]">🖼️ {file.name}</span>
+                                        <button onClick={() => removeFile(selectedDay, idx, fIdx)} className="text-red-600 p-0.5 bg-red-50 rounded">
+                                          <Trash2 size={12} />
+                                        </button>
+                                      </div>
+                                    ))}
+                                    <label className="inline-flex items-center text-[10px] font-bold text-white bg-[#2563EB] hover:bg-[#1D4ED8] px-3 py-1.5 rounded-lg shadow-sm cursor-pointer transition-all">
+                                      {uploadingIndex === idx ? (
+                                        <>
+                                          <Loader2 size={12} className="mr-1.5 animate-spin" /> 優化處理中...
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Upload size={12} className="mr-1.5" /> ＋ 選擇圖片自動加入
+                                        </>
+                                      )}
+                                      <input 
+                                        type="file" 
+                                        accept="image/*"
+                                        className="hidden" 
+                                        disabled={uploadingIndex !== null}
+                                        onChange={(e) => handleFileUpload(selectedDay, idx, e)} 
+                                      />
+                                    </label>
+                                  </div>
+
+                                  {/* 路線引導 / 文字筆記 */}
+                                  <div className="space-y-2 pt-2 border-t border-gray-200">
+                                    <div className="text-[10px] font-bold text-[#2563EB]">路線引導 / 文字筆記：</div>
+                                    {(ev?.notes || []).map((note, noteIdx) => (
+                                      <div key={noteIdx} className="bg-[#F8FAFC] p-2.5 rounded border border-gray-200 space-y-1.5">
+                                        <div className="flex items-center gap-1.5">
+                                          <input 
+                                            className="flex-1 text-[11px] font-bold border border-gray-300 rounded px-2 py-1 bg-white text-[#0F172A]" 
+                                            value={note?.title || ""} 
+                                            onChange={(e) => handleNoteChange(selectedDay, idx, noteIdx, 'title', e.target.value)} 
+                                            placeholder="按鈕名稱 (例如: 接待辦理方式)" 
+                                          />
+                                          <button onClick={() => removeNote(selectedDay, idx, noteIdx)} className="text-red-600 p-1 bg-red-50 rounded">
+                                            <Trash2 size={12} />
+                                          </button>
+                                        </div>
+                                        <textarea 
+                                          className="w-full text-[11px] border border-gray-300 rounded p-1.5 bg-white" 
+                                          rows="2"
+                                          value={note?.content || ""} 
+                                          onChange={(e) => handleNoteChange(selectedDay, idx, noteIdx, 'content', e.target.value)} 
+                                          placeholder="輸入詳細文字路線指引說明..." 
+                                        />
+                                      </div>
+                                    ))}
+                                    <button onClick={() => addNote(selectedDay, idx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded border border-blue-200 border-dashed">
+                                      + 新增路線筆記
+                                    </button>
+                                  </div>
+
+                                  {/* 研究重點與預計 QA */}
+                                  <div className="pt-2 border-t border-gray-200 space-y-2">
+                                    <label className="flex items-center text-xs font-bold text-[#2563EB] cursor-pointer">
+                                      <input 
+                                        type="checkbox" 
+                                        className="mr-1.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
+                                        checked={ev?.showResearch || false}
+                                        onChange={(e) => handleEventChange(selectedDay, idx, 'showResearch', e.target.checked)}
+                                      />
+                                      📌 啟用研究重點與預計 QA 欄位
+                                    </label>
+
+                                    {ev?.showResearch && (
+                                      <div className="space-y-2 bg-[#F8FAFC] p-2.5 rounded border border-blue-100">
+                                        <div>
+                                          <label className="text-[10px] font-bold text-gray-500 block mb-0.5">研究重點內容：</label>
+                                          <textarea 
+                                            className="w-full text-xs border border-gray-300 rounded p-1.5 bg-white" 
+                                            rows="2"
+                                            value={ev?.researchPoint || ""} 
+                                            onChange={(e) => handleEventChange(selectedDay, idx, 'researchPoint', e.target.value)}
+                                            placeholder="請輸入重點摘要..."
+                                          />
+                                        </div>
+                                        <div>
+                                          <label className="text-[10px] font-bold text-gray-500 block mb-0.5">預計 QA 內容：</label>
+                                          <textarea 
+                                            className="w-full text-xs border border-gray-300 rounded p-1.5 bg-white" 
+                                            rows="2"
+                                            value={ev?.researchQA || ""} 
+                                            onChange={(e) => handleEventChange(selectedDay, idx, 'researchQA', e.target.value)}
+                                            placeholder="請輸入預計 QA..."
+                                          />
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            /* ===== 一般閱讀模式 ===== */
+                            <>
+                              <div className="flex items-start">
+                                <div className="bg-[#F1F5F9] text-[#1E293B] p-2 rounded mr-3 shrink-0">
+                                  {getEventIcon(ev?.icon)}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <div className={`font-bold text-[#0F172A] text-xs ${d('lg:text-sm')}`}>{ev?.title}</div>
+                                  {ev?.subtitle && <div className={`text-[11px] ${d('lg:text-xs')} text-gray-600 mt-1 whitespace-pre-line leading-relaxed`}>{ev.subtitle}</div>}
+                                  {ev?.note && <div className={`text-[10px] ${d('lg:text-xs')} text-[#2563EB] mt-1.5 font-sans font-medium`}>{ev.note}</div>}
+                                </div>
+                              </div>
+                              
+                              <div className="flex flex-wrap gap-2 mt-3 pt-2.5 border-t border-[#F1F5F9] font-sans items-center">
+                                {ev?.mapUrl && (
+                                  <a href={ev.mapUrl} target="_blank" rel="noreferrer" className="flex items-center text-[10px] lg:text-xs font-bold text-[#1E293B] bg-[#F1F5F9] hover:bg-[#E2E8F0] px-2.5 py-1 rounded transition-colors">
+                                    <MapPin size={12} className="mr-1 text-[#2563EB]" /> Google Maps
+                                  </a>
+                                )}
+                                
+                                {ev?.attachments && ev.attachments.map((att, i) => att?.url ? (
+                                  <button 
+                                    key={i} 
+                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: `📄 ${att.name || '報告連結'}`, webUrl: att.url })}
+                                    className="flex items-center text-[10px] lg:text-xs font-bold text-[#1E293B] bg-[#F1F5F9] hover:bg-[#E2E8F0] px-2.5 py-1 rounded transition-colors"
+                                  >
+                                    <LinkIcon size={12} className="mr-1 text-[#2563EB]" /> {att.name || `附件 ${i + 1}`}
+                                  </button>
+                                ) : null)}
+
+                                {ev?.files && ev.files.map((file, i) => file?.url ? (
+                                  <button 
+                                    key={i} 
+                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: `🖼️ ${file.name || '路線引導圖'}`, imageUrl: file.url })}
+                                    className="flex items-center text-[10px] lg:text-xs font-bold text-[#1E293B] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded transition-colors border border-blue-200"
+                                  >
+                                    <ImageIcon size={12} className="mr-1 text-[#2563EB]" /> {file.name || `路線圖 ${i + 1}`}
+                                  </button>
+                                ) : null)}
+
+                                {ev?.notes && ev.notes.map((note, i) => note?.title ? (
+                                  <button 
+                                    key={i} 
+                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: `🗺️ ${note.title}`, text: note.content })}
+                                    className="flex items-center text-[10px] lg:text-xs font-bold text-white bg-slate-700 hover:bg-slate-800 px-3 py-1 rounded-lg shadow-sm transition-all"
+                                  >
+                                    🗺️ {note.title}
+                                  </button>
+                                ) : null)}
+
+                                {ev?.showResearch && ev?.researchPoint && (
+                                  <button 
+                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: "📌 研究重點摘要", text: ev.researchPoint })}
+                                    className="flex items-center text-[10px] lg:text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded-lg shadow-sm transition-all"
+                                  >
+                                    📌 研究重點
+                                  </button>
+                                )}
+
+                                {ev?.showResearch && ev?.researchQA && (
+                                  <button 
+                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: "❓ 預計 QA 討論", text: ev.researchQA })}
+                                    className="flex items-center text-[10px] lg:text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 px-3 py-1 rounded-lg shadow-sm transition-all"
+                                  >
+                                    ❓ 預計 QA
+                                  </button>
+                                )}
+                              </div>
                             </>
                           )}
                         </div>
                       </div>
-                      
-                      {!isAdmin && (
-                        <div className="flex flex-wrap gap-2 mt-2.5 pt-2.5 border-t border-[#F1F5F9] font-sans items-center">
-                          {ev?.mapUrl && (
-                            <a href={ev.mapUrl} target="_blank" rel="noreferrer" className="flex items-center text-[10px] font-bold text-[#1E293B] bg-[#F1F5F9] hover:bg-[#E2E8F0] px-2.5 py-1 rounded transition-colors">
-                              <MapPin size={11} className="mr-1 text-[#2563EB]" /> Google Maps
-                            </a>
-                          )}
-                          
-                          {/* 報告/附件按鈕 */}
-                          {ev?.attachments && ev.attachments.map((att, i) => att?.url ? (
-                            <button 
-                              key={i} 
-                              onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: `📄 ${att.name || '報告連結'}`, webUrl: att.url })}
-                              className="flex items-center text-[10px] font-bold text-[#1E293B] bg-[#F1F5F9] hover:bg-[#E2E8F0] px-2.5 py-1 rounded transition-colors"
-                            >
-                              <LinkIcon size={11} className="mr-1 text-[#2563EB]" /> {att.name || `附件 ${i + 1}`}
-                            </button>
-                          ) : null)}
-
-                          {/* 路線圖片按鈕 */}
-                          {ev?.files && ev.files.map((file, i) => file?.url ? (
-                            <button 
-                              key={i} 
-                              onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: `🖼️ ${file.name || '路線引導圖'}`, imageUrl: file.url })}
-                              className="flex items-center text-[10px] font-bold text-[#1E293B] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded transition-colors border border-blue-200"
-                            >
-                              <ImageIcon size={11} className="mr-1 text-[#2563EB]" /> {file.name || `路線圖 ${i + 1}`}
-                            </button>
-                          ) : null)}
-
-                          {/* 路線文字筆記按鈕 */}
-                          {ev?.notes && ev.notes.map((note, i) => note?.title ? (
-                            <button 
-                              key={i} 
-                              onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: `🗺️ ${note.title}`, text: note.content })}
-                              className="flex items-center text-[10px] font-bold text-white bg-slate-700 hover:bg-slate-800 px-3 py-1 rounded-lg shadow-sm transition-all"
-                            >
-                              🗺️ {note.title}
-                            </button>
-                          ) : null)}
-
-                          {ev?.showResearch && ev?.researchPoint && (
-                            <button 
-                              onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: "📌 研究重點摘要", text: ev.researchPoint })}
-                              className="flex items-center text-[10px] font-bold text-white bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded-lg shadow-sm transition-all"
-                            >
-                              📌 研究重點
-                            </button>
-                          )}
-
-                          {ev?.showResearch && ev?.researchQA && (
-                            <button 
-                              onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: "❓ 預計 QA 討論", text: ev.researchQA })}
-                              className="flex items-center text-[10px] font-bold text-white bg-purple-600 hover:bg-purple-700 px-3 py-1 rounded-lg shadow-sm transition-all"
-                            >
-                              ❓ 預計 QA
-                            </button>
-                          )}
-                        </div>
-                      )}
+                    );
+                  }) : (
+                    <div className="text-center py-12 bg-white rounded-lg border border-dashed border-gray-300 text-gray-400 font-mono text-xs">
+                      尚無建立排程
                     </div>
-                  </div>
-                );
-              }) : (
-                <div className="text-center py-8 text-gray-400 font-mono text-xs">尚無建立排程</div>
-              )}
-              
-              {isAdmin && (
-                <div className="ml-[72px] mt-2 font-mono">
-                  <button onClick={() => addEvent(selectedDay)} className="flex items-center text-xs font-bold text-[#1E293B] bg-[#F8FAFC] px-3.5 py-2 rounded border border-[#2563EB] border-dashed hover:bg-[#E2E8F0]">
-                    <PlusCircle size={15} className="mr-1.5 text-[#2563EB]" /> 新增活動
-                  </button>
+                  )}
+                  
+                  {isAdmin && (
+                    <div className={`ml-[72px] ${d('lg:ml-[104px]')} mt-2 font-mono`}>
+                      <button onClick={() => addEvent(selectedDay)} className="flex items-center text-xs font-bold text-[#1E293B] bg-white px-4 py-2.5 rounded-lg border-2 border-[#2563EB] border-dashed hover:bg-blue-50 transition-colors">
+                        <PlusCircle size={15} className="mr-1.5 text-[#2563EB]" /> 新增活動至 DAY {selectedDay}
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
           </div>
         );
 
       case 'checklist':
         return (
-          <div className="p-4 animate-in fade-in duration-300 font-mono pb-20">
+          <div className={`p-4 ${d('lg:p-6')} animate-in fade-in duration-300 font-mono pb-20 ${d('lg:pb-8')}`}>
             <div className="flex justify-between items-center mb-2">
               <div>
                 <div className="text-[10px] text-[#2563EB] font-bold tracking-widest mb-1">COMPLIANCE & CHECK</div>
-                <h2 className="text-xl font-black text-[#0F172A]">行前裝備清單</h2>
+                <h2 className={`text-xl ${d('lg:text-2xl')} font-black text-[#0F172A]`}>行前裝備清單</h2>
               </div>
             </div>
             
-            <p className="text-[11px] text-gray-500 mb-4">勾選狀態僅保留在當前終端裝置，管理員可編輯項目。</p>
+            <p className="text-[11px] text-gray-500 mb-5">勾選狀態僅保留在當前終端裝置，管理員可編輯項目。</p>
 
-            {isAdmin && (
-              <div className="bg-[#F8FAFC] border border-[#CBD5E1] p-3 rounded mb-4 space-y-2">
-                <div className="text-xs font-bold text-[#334155] mb-2">🔧 管理員：編輯裝備項目</div>
-                {(displayData?.checklist || []).map((item, idx) => (
-                  <div key={item?.id || idx} className="flex items-center gap-2">
-                    <input className="flex-1 text-xs border border-gray-300 rounded p-1.5 bg-white" value={item?.label || ""} onChange={(e) => handleChecklistChange(idx, e.target.value)} />
-                    <button onClick={() => removeChecklistItem(idx)} className="text-red-600 p-1 bg-red-50 rounded hover:bg-red-100"><Trash2 size={14} /></button>
-                  </div>
-                ))}
-                <button onClick={addChecklistItem} className="flex items-center text-xs font-bold text-[#2563EB] bg-blue-50 px-3 py-1.5 rounded border border-blue-200 border-dashed mt-2">
-                  <PlusCircle size={14} className="mr-1" /> 新增裝備項目
-                </button>
+            <div className={`grid grid-cols-1 ${isAdmin ? d('lg:grid-cols-2 lg:gap-6') : ''} gap-4 items-start`}>
+              {isAdmin && (
+                <div className="bg-white border-2 border-[#2563EB] p-4 rounded-lg shadow-sm space-y-2.5">
+                  <div className="text-xs font-bold text-[#1E293B] border-b border-gray-200 pb-2 mb-2">🔧 管理員：編輯裝備項目</div>
+                  {(displayData?.checklist || []).map((item, idx) => (
+                    <div key={item?.id || idx} className="flex items-center gap-2">
+                      <span className="text-[10px] text-gray-400 w-5 text-right">{idx + 1}.</span>
+                      <input className="flex-1 text-xs border border-gray-300 rounded p-2 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none" value={item?.label || ""} onChange={(e) => handleChecklistChange(idx, e.target.value)} />
+                      <button onClick={() => removeChecklistItem(idx)} className="text-red-600 p-1.5 bg-red-50 rounded hover:bg-red-100"><Trash2 size={14} /></button>
+                    </div>
+                  ))}
+                  <button onClick={addChecklistItem} className="flex items-center text-xs font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded border border-blue-200 border-dashed mt-2">
+                    <PlusCircle size={14} className="mr-1.5" /> 新增裝備項目
+                  </button>
+                </div>
+              )}
+
+              <div className="bg-white rounded-lg shadow-sm border border-[#CBD5E1] overflow-hidden">
+                <div className={`grid grid-cols-1 ${!isAdmin ? d('lg:grid-cols-2') : ''}`}>
+                  {(displayData?.checklist || []).map((item) => (
+                    <div key={item?.id} onClick={() => toggleCheck(item?.id)} className="flex items-center p-3.5 border-b border-[#F1F5F9] cursor-pointer hover:bg-[#F8FAFC]">
+                      <div className={`w-5 h-5 rounded border-2 flex items-center justify-center mr-3 transition-colors shrink-0 ${userChecklist[item?.id] ? 'border-[#1E293B] bg-[#1E293B]' : 'border-[#CBD5E1]'}`}>
+                        {userChecklist[item?.id] && <CheckSquare size={13} className="text-white" />}
+                      </div>
+                      <span className={`text-xs ${d('lg:text-sm')} font-medium ${userChecklist[item?.id] ? 'text-gray-400 line-through' : 'text-[#0F172A]'}`}>{item?.label}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            )}
-
-            <div className="bg-white rounded shadow-sm border border-[#CBD5E1] overflow-hidden">
-               {(displayData?.checklist || []).map((item) => (
-                 <div key={item?.id} onClick={() => toggleCheck(item?.id)} className="flex items-center p-3.5 border-b border-[#F1F5F9] last:border-b-0 cursor-pointer hover:bg-[#F8FAFC]">
-                   <div className={`w-5 h-5 rounded border-2 flex items-center justify-center mr-3 transition-colors ${userChecklist[item?.id] ? 'border-[#1E293B] bg-[#1E293B]' : 'border-[#CBD5E1]'}`}>
-                     {userChecklist[item?.id] && <CheckSquare size={13} className="text-white" />}
-                   </div>
-                   <span className={`text-xs font-medium ${userChecklist[item?.id] ? 'text-gray-400 line-through' : 'text-[#0F172A]'}`}>{item?.label}</span>
-                 </div>
-               ))}
             </div>
           </div>
         );
 
       case 'contact':
         return (
-          <div className="p-4 space-y-6 animate-in fade-in duration-300 font-mono pb-20">
+          <div className={`p-4 ${d('lg:p-6')} space-y-6 animate-in fade-in duration-300 font-mono pb-20 ${d('lg:pb-8')}`}>
             <div className="flex justify-between items-center mb-1">
               <div>
                 <div className="text-[10px] text-[#2563EB] font-bold tracking-widest mb-1">INFORMATION & CONTACT</div>
-                <h2 className="text-xl font-black text-[#0F172A]">資訊與聯絡窗口</h2>
+                <h2 className={`text-xl ${d('lg:text-2xl')} font-black text-[#0F172A]`}>資訊與聯絡窗口</h2>
               </div>
+              {isAdmin && (
+                <button onClick={addInfoCard} className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs flex items-center shadow">
+                  <PlusCircle size={14} className="mr-1.5" /> 新增資訊卡片
+                </button>
+              )}
             </div>
 
             {isAdmin && (
               <div className="bg-[#F8FAFC] border-2 border-[#2563EB] p-4 rounded-xl shadow-sm space-y-4 text-xs">
                 <div className="font-bold text-[#1E293B] flex items-center justify-between border-b pb-2">
                   <span>🔧 管理員：管理資訊卡片 (自訂圖示與明細)</span>
-                  <button onClick={addInfoCard} className="bg-blue-600 text-white font-bold px-2.5 py-1 rounded text-[11px] flex items-center shadow">
-                    <PlusCircle size={13} className="mr-1" /> 新增資訊卡片
-                  </button>
                 </div>
 
-                {(displayData?.infoCards || []).map((card, cIdx) => (
-                  <div key={card?.id || cIdx} className="bg-white border border-gray-300 p-3 rounded-lg space-y-2.5 shadow-sm">
-                    <div className="flex items-center justify-between gap-2 border-b pb-2">
-                      <div className="flex-1 grid grid-cols-2 gap-2">
-                        <input className="border rounded p-1 text-[11px] font-bold" value={card?.title || ""} onChange={(e) => handleInfoCardChange(cIdx, 'title', e.target.value)} placeholder="卡片大標題 (如 主要聯絡窗口)" />
-                        <select className="border rounded p-1 text-[10px] bg-white" value={card?.iconType || "info"} onChange={(e) => handleInfoCardChange(cIdx, 'iconType', e.target.value)}>
-                          <option value="user">👤 聯絡人</option>
-                          <option value="car">🚗 司機/交通</option>
-                          <option value="gift">🎁 伴手禮/禮品</option>
-                          <option value="info">📌 其他資訊</option>
-                        </select>
-                      </div>
-                      <button onClick={() => removeInfoCard(cIdx)} className="text-red-600 p-1.5 bg-red-50 hover:bg-red-100 rounded">
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1">
-                      <input className="border rounded p-1 text-[11px] font-bold" value={card?.name || ""} onChange={(e) => handleInfoCardChange(cIdx, 'name', e.target.value)} placeholder="主要名稱 (如 Peter Liu)" />
-                    </div>
-
-                    <div className="space-y-1.5 pt-1">
-                      <div className="text-[10px] font-bold text-[#2563EB]">明細欄位 (左邊填標題，右邊填內容)：</div>
-                      {(card?.items || []).map((item, itemIdx) => (
-                        <div key={itemIdx} className="flex items-center gap-1.5">
-                          <input 
-                            className="w-1/3 text-[10px] border border-gray-300 rounded px-1.5 py-1 bg-white font-bold text-gray-700" 
-                            value={item?.label || ""} 
-                            onChange={(e) => handleInfoItemChange(cIdx, itemIdx, 'label', e.target.value)} 
-                            placeholder="標題 (如 LINE ID)" 
-                          />
-                          <input 
-                            className="flex-1 text-[10px] border border-gray-300 rounded px-1.5 py-1 bg-white" 
-                            value={item?.value || ""} 
-                            onChange={(e) => handleInfoItemChange(cIdx, itemIdx, 'value', e.target.value)} 
-                            placeholder="內容 (如 lowgeliu)" 
-                          />
-                          <button onClick={() => removeInfoItem(cIdx, itemIdx)} className="text-red-600 p-1 bg-red-50 rounded">
-                            <Trash2 size={12} />
-                          </button>
+                <div className={`grid grid-cols-1 ${d('lg:grid-cols-2')} gap-4`}>
+                  {(displayData?.infoCards || []).map((card, cIdx) => (
+                    <div key={card?.id || cIdx} className="bg-white border border-gray-300 p-3.5 rounded-lg space-y-2.5 shadow-sm">
+                      <div className="flex items-center justify-between gap-2 border-b pb-2">
+                        <div className="flex-1 grid grid-cols-2 gap-2">
+                          <input className="border border-gray-300 rounded p-1.5 text-xs font-bold" value={card?.title || ""} onChange={(e) => handleInfoCardChange(cIdx, 'title', e.target.value)} placeholder="卡片大標題 (如 主要聯絡窗口)" />
+                          <select className="border border-gray-300 rounded p-1.5 text-xs bg-white" value={card?.iconType || "info"} onChange={(e) => handleInfoCardChange(cIdx, 'iconType', e.target.value)}>
+                            <option value="user">👤 聯絡人</option>
+                            <option value="car">🚗 司機/交通</option>
+                            <option value="gift">🎁 伴手禮/禮品</option>
+                            <option value="info">📌 其他資訊</option>
+                          </select>
                         </div>
-                      ))}
-                      <button onClick={() => addInfoItem(cIdx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 px-2 py-1 rounded border border-blue-200 border-dashed mt-1">
-                        + 新增資訊項目
-                      </button>
+                        <button onClick={() => removeInfoCard(cIdx)} className="text-red-600 p-1.5 bg-red-50 hover:bg-red-100 rounded">
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1">
+                        <input className="border border-gray-300 rounded p-1.5 text-xs font-bold" value={card?.name || ""} onChange={(e) => handleInfoCardChange(cIdx, 'name', e.target.value)} placeholder="主要名稱 (如 Peter Liu)" />
+                      </div>
+
+                      <div className="space-y-1.5 pt-1">
+                        <div className="text-[10px] font-bold text-[#2563EB]">明細欄位 (左邊填標題，右邊填內容)：</div>
+                        {(card?.items || []).map((item, itemIdx) => (
+                          <div key={itemIdx} className="flex items-center gap-1.5">
+                            <input 
+                              className="w-1/3 text-[11px] border border-gray-300 rounded px-2 py-1 bg-white font-bold text-gray-700" 
+                              value={item?.label || ""} 
+                              onChange={(e) => handleInfoItemChange(cIdx, itemIdx, 'label', e.target.value)} 
+                              placeholder="標題 (如 LINE ID)" 
+                            />
+                            <input 
+                              className="flex-1 text-[11px] border border-gray-300 rounded px-2 py-1 bg-white" 
+                              value={item?.value || ""} 
+                              onChange={(e) => handleInfoItemChange(cIdx, itemIdx, 'value', e.target.value)} 
+                              placeholder="內容 (如 lowgeliu)" 
+                            />
+                            <button onClick={() => removeInfoItem(cIdx, itemIdx)} className="text-red-600 p-1 bg-red-50 rounded">
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        ))}
+                        <button onClick={() => addInfoItem(cIdx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded border border-blue-200 border-dashed mt-1">
+                          + 新增資訊項目
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
 
-            <div className="space-y-4">
+            <div className={`grid grid-cols-1 ${d('md:grid-cols-2 lg:grid-cols-3')} gap-4`}>
               {(displayData?.infoCards || []).map((card, cIdx) => (
-                <div key={card?.id || cIdx} className="bg-[#1A2332] text-white rounded-lg shadow-md overflow-hidden border-t-2 border-[#3B82F6]">
+                <div key={card?.id || cIdx} className="bg-[#1A2332] text-white rounded-lg shadow-md overflow-hidden border-t-2 border-[#3B82F6] flex flex-col">
                   <div className="p-4 flex items-center border-b border-[#2D3748]">
-                    <div className="bg-[#2563EB] text-white rounded p-2.5 mr-3">
+                    <div className="bg-[#2563EB] text-white rounded p-2.5 mr-3 shrink-0">
                       {getInfoCardIcon(card?.iconType)}
                     </div>
-                    <div>
-                      <div className="text-base font-bold">{card?.title}</div>
-                      {card?.name && <div className="text-xs opacity-80 mt-0.5">{card?.name}</div>}
+                    <div className="min-w-0">
+                      <div className="text-base font-bold truncate">{card?.title}</div>
+                      {card?.name && <div className="text-xs opacity-80 mt-0.5 truncate">{card?.name}</div>}
                     </div>
                   </div>
-                  <div className="p-4 space-y-3 bg-[#111827] text-xs">
+                  <div className="p-4 space-y-3 bg-[#111827] text-xs flex-1">
                     {(card?.items || []).map((item, itemIdx) => (
                       <div key={itemIdx}>
                         <div className="text-[9px] opacity-60 uppercase">{item?.label}</div>
-                        <div className="font-bold tracking-wider mt-0.5">{item?.value}</div>
+                        <div className="font-bold tracking-wider mt-0.5 break-words">{item?.value}</div>
                       </div>
                     ))}
                   </div>
@@ -1757,7 +1886,7 @@ const handleConfirmAdminPassword = (e) => {
               ))}
             </div>
 
-            <div className="mt-auto pt-6 pb-4 text-center">
+            <div className="mt-auto pt-4 pb-4 text-center">
               <button onClick={handleAdminLogin} className="text-[#64748B] hover:text-[#0F172A] flex items-center justify-center w-full text-xs font-bold transition-colors">
                 <Shield size={14} className="mr-1 text-[#2563EB]" />{isAdmin ? '登出後台管理' : '系統後台解鎖'}
               </button>
@@ -1770,7 +1899,7 @@ const handleConfirmAdminPassword = (e) => {
   };
 
   return (
-    <>
+    <div className="min-h-screen bg-[#E2E8F0]">
       <style>{`
         @media print {
           @page {
@@ -1818,33 +1947,91 @@ const handleConfirmAdminPassword = (e) => {
         }
       `}</style>
 
-      {/* 網頁主容器 */}
-      <div className="app-main-view max-w-md mx-auto bg-[#F8FAFC] min-h-screen pb-28 font-sans shadow-2xl relative border-x border-[#CBD5E1]">
+      {/* 網頁主容器（手機版維持 max-w-md；電腦版自動擴展至 max-w-7xl 寬版工作台） */}
+      <div className={`app-main-view max-w-md ${d('lg:max-w-7xl')} mx-auto bg-[#F8FAFC] min-h-screen pb-28 ${d('lg:pb-10')} font-sans shadow-2xl relative border-x border-[#CBD5E1] transition-all duration-200`}>
+        
         {/* 頂部導覽列 */}
-        <div className="bg-white border-b border-[#CBD5E1] shadow-sm sticky top-0 z-50 px-4 py-2.5">
-          <div className="flex justify-between items-center">
-            <div className="text-[#0F172A] font-black text-xs md:text-sm tracking-widest font-mono flex items-center">
-              <TrendingUp size={16} className="mr-1.5 text-[#2563EB]" /> {appData?.brandName}
-            </div>
-            {isAdmin ? (
-              <div className="flex items-center gap-1.5">
-                <span className="text-[9px] bg-[#2563EB] text-white px-2 py-0.5 rounded font-mono font-bold tracking-widest">ADMIN</span>
+        <div className="bg-white border-b border-[#CBD5E1] shadow-sm sticky top-0 z-50 px-4 lg:px-6 py-2.5">
+          <div className="flex justify-between items-center gap-3">
+            {/* 左側：品牌名稱 */}
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="text-[#0F172A] font-black text-xs md:text-sm tracking-widest font-mono flex items-center truncate">
+                <TrendingUp size={16} className="mr-1.5 text-[#2563EB] shrink-0" /> {appData?.brandName}
               </div>
-            ) : (
-              currentTourId !== 'default' && (
-                <span className="text-[9px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono font-bold border">
+              {!isAdmin && currentTourId !== 'default' && (
+                <span className="text-[9px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono font-bold border shrink-0">
                   {currentTourId}
                 </span>
-              )
+              )}
+            </div>
+
+            {/* 中央：電腦版主分頁切換（取代手機底部導覽列） */}
+            {!forceMobileView && (
+              <div className="hidden lg:flex items-center bg-[#F1F5F9] p-1 rounded-lg border border-gray-200 font-mono">
+                {navItems.map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex items-center px-4 py-1.5 rounded-md text-xs font-bold transition-all ${
+                      activeTab === tab.id
+                        ? 'bg-[#1E293B] text-white shadow-sm'
+                        : 'text-gray-600 hover:text-[#0F172A]'
+                    }`}
+                  >
+                    <tab.icon size={14} className="mr-1.5" />
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             )}
+
+            {/* 右側：桌機/手機視圖切換 + 管理解鎖 + 電腦版儲存按鈕 */}
+            <div className="flex items-center gap-1.5 shrink-0 font-mono">
+              <button
+                type="button"
+                onClick={() => setForceMobileView((prev) => !prev)}
+                title={forceMobileView ? '切換回電腦寬版編輯畫面' : '預覽客戶手機版畫面'}
+                className="hidden lg:inline-flex items-center text-[11px] font-bold px-2.5 py-1.5 rounded-md border border-gray-300 bg-gray-50 hover:bg-gray-100 text-gray-700 transition-colors"
+              >
+                {forceMobileView ? (
+                  <><Monitor size={13} className="mr-1 text-[#2563EB]" /> 電腦寬版</>
+                ) : (
+                  <><Smartphone size={13} className="mr-1 text-[#2563EB]" /> 手機預覽</>
+                )}
+              </button>
+
+              {isAdmin && !forceMobileView && (
+                <button
+                  type="button"
+                  onClick={handleSaveToCloud}
+                  className="hidden lg:inline-flex items-center bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold px-3 py-1.5 rounded-md text-xs shadow transition-colors"
+                >
+                  <Save size={13} className="mr-1.5" /> 儲存並同步雲端
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleAdminLogin}
+                className={`inline-flex items-center text-[10px] lg:text-[11px] font-bold px-2.5 py-1.5 rounded-md transition-colors ${
+                  isAdmin
+                    ? 'bg-[#2563EB] text-white hover:bg-[#1D4ED8]'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
+                }`}
+              >
+                <Shield size={12} className="mr-1" />
+                {isAdmin ? 'ADMIN (登出)' : '管理員'}
+              </button>
+            </div>
           </div>
 
+          {/* 管理員工具列（電腦版自動排成單一水平列） */}
           {isAdmin && (
-            <div className="mt-2 pt-2 border-t border-gray-100 space-y-1.5 font-mono text-[11px]">
+            <div className={`mt-2 pt-2 border-t border-gray-100 font-mono text-[11px] flex flex-col ${d('lg:flex-row lg:items-center lg:justify-between')} gap-2`}>
               <div className="flex items-center gap-1.5">
                 <span className="text-gray-500 font-bold shrink-0">行程切換:</span>
                 <select 
-                  className="flex-1 bg-gray-50 border border-gray-300 rounded px-1.5 py-1 text-[11px] font-bold text-[#0F172A]"
+                  className={`flex-1 ${d('lg:w-64 lg:flex-none')} bg-gray-50 border border-gray-300 rounded px-2 py-1 text-[11px] font-bold text-[#0F172A]`}
                   value={currentTourId}
                   onChange={(e) => handleSwitchTour(e.target.value)}
                 >
@@ -1857,43 +2044,42 @@ const handleConfirmAdminPassword = (e) => {
                 <button 
                   onClick={handleCreateNewTour} 
                   title="建立全新行程空間"
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-2 py-1 rounded text-[10px] shrink-0 shadow-sm"
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-2.5 py-1 rounded text-[11px] shrink-0 shadow-sm"
                 >
-                  + 新增
+                  + 新增行程
                 </button>
                 <button 
                   onClick={handleCopyLink} 
                   title="複製此行程專屬分享網址"
-                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 p-1.5 rounded border border-gray-300 shrink-0 flex items-center"
+                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded border border-gray-300 shrink-0 flex items-center text-[11px]"
                 >
-                  {copied ? <Check size={12} className="text-green-600" /> : <Copy size={12} />}
+                  {copied ? <><Check size={12} className="text-green-600 mr-1" />已複製</> : <><Copy size={12} className="mr-1" />分享連結</>}
                 </button>
               </div>
 
-              {/* 輸出詳細行程表 + 匯出垂直版 DM 按鈕 */}
-              <div className="pt-1 space-y-1">
-                <div className="grid grid-cols-2 gap-1.5">
+              <div className={`flex flex-col ${d('lg:flex-row lg:items-center')} gap-1.5`}>
+                <div className={`grid grid-cols-2 ${d('lg:flex lg:items-center')} gap-1.5`}>
                   <button
                     type="button"
                     onClick={() => setShowMatrixModal(true)}
-                    className="w-full bg-[#1E293B] hover:bg-[#0F172A] text-white font-bold py-1.5 px-2 rounded text-[10.5px] flex items-center justify-center shadow transition-colors"
+                    className="w-full lg:w-auto bg-[#1E293B] hover:bg-[#0F172A] text-white font-bold py-1.5 px-3 rounded text-[11px] flex items-center justify-center shadow transition-colors"
                   >
-                    <Table size={12} className="mr-1 text-blue-400 shrink-0" /> 輸出詳細行程表
+                    <Table size={13} className="mr-1.5 text-blue-400 shrink-0" /> 輸出詳細行程表
                   </button>
                   <button
                     type="button"
                     onClick={handleExportVerticalDm}
                     disabled={exportingDm}
-                    className="w-full bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-bold py-1.5 px-2 rounded text-[10.5px] flex items-center justify-center shadow transition-colors"
+                    className="w-full lg:w-auto bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-bold py-1.5 px-3 rounded text-[11px] flex items-center justify-center shadow transition-colors"
                   >
                     {exportingDm ? (
-                      <><Loader2 size={12} className="mr-1 animate-spin shrink-0" /> 產出中...</>
+                      <><Loader2 size={13} className="mr-1.5 animate-spin shrink-0" /> 產出中...</>
                     ) : (
-                      <><FileText size={12} className="mr-1 shrink-0" /> {includePngWithDm ? '匯出 DM (PNG)' : '匯出 DM (PPT)'}</>
+                      <><FileText size={13} className="mr-1.5 shrink-0" /> {includePngWithDm ? '匯出 DM (PNG)' : '匯出 DM (PPT)'}</>
                     )}
                   </button>
                 </div>
-                <label className="flex items-center justify-end text-[10px] text-gray-500 cursor-pointer select-none">
+                <label className="flex items-center justify-end lg:ml-1 text-[11px] text-gray-500 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={includePngWithDm}
@@ -1909,8 +2095,9 @@ const handleConfirmAdminPassword = (e) => {
         
         {renderContent()}
 
+        {/* 手機版（或手機預覽）浮動儲存按鈕 */}
         {isAdmin && (
-          <div className="fixed bottom-20 left-0 right-0 max-w-md mx-auto px-4 z-40 pointer-events-none animate-in fade-in duration-200">
+          <div className={`${d('lg:hidden')} fixed bottom-20 left-0 right-0 max-w-md mx-auto px-4 z-40 pointer-events-none animate-in fade-in duration-200`}>
             <button 
               onClick={handleSaveToCloud}
               className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold py-3.5 px-4 rounded-xl shadow-xl flex items-center justify-center font-mono text-sm pointer-events-auto border-2 border-white/20 active:scale-95 transition-all"
@@ -1920,25 +2107,21 @@ const handleConfirmAdminPassword = (e) => {
           </div>
         )}
 
-        {/* 底部導覽列 */}
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#CBD5E1] flex justify-around p-1.5 pb-7 max-w-md mx-auto z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.05)]">
-          {[
-            { id: 'itinerary', icon: Calendar, label: '行程' },
-            { id: 'checklist', icon: CheckSquare, label: '裝備' },
-            { id: 'contact', icon: Info, label: '資訊' }
-          ].map((tab) => (
+        {/* 手機版（或手機預覽）底部導覽列 */}
+        <div className={`${d('lg:hidden')} fixed bottom-0 left-0 right-0 bg-white border-t border-[#CBD5E1] flex justify-around p-1.5 pb-7 max-w-md mx-auto z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.05)]`}>
+          {navItems.map((tab) => (
             <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex flex-col items-center p-1.5 w-20 transition-colors font-mono ${activeTab === tab.id ? 'text-[#2563EB]' : 'text-gray-400 hover:text-gray-600'}`}>
               <tab.icon size={20} className="mb-0.5" />
-              <span className="text-[10px] font-bold">{tab.label}</span>
+              <span className="text-[10px] font-bold">{tab.shortLabel}</span>
             </button>
           ))}
         </div>
       </div>
 
-      {/* 單一項目彈跳視窗 Modal (no-print) */}
+      {/* 單一項目彈跳視窗 Modal（電腦版放寬為 max-w-3xl 方便閱讀檔案與圖片） */}
       {modalContent && (
         <div 
-          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 animate-in fade-in duration-200 overscroll-contain no-print"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 lg:p-6 animate-in fade-in duration-200 overscroll-contain no-print"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalContent(null);
           }}
@@ -1947,13 +2130,13 @@ const handleConfirmAdminPassword = (e) => {
           }}
         >
           <div 
-            className="bg-white rounded-2xl max-w-md w-full p-4 shadow-2xl border border-gray-100 space-y-3 font-mono relative flex flex-col max-h-[88vh] overscroll-contain"
+            className={`bg-white rounded-2xl max-w-md ${d('lg:max-w-3xl')} w-full p-4 lg:p-5 shadow-2xl border border-gray-100 space-y-3 font-mono relative flex flex-col max-h-[88vh] overscroll-contain`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-start border-b pb-2 shrink-0">
-              <div className="pr-6">
+              <div className="pr-6 min-w-0">
                 <div className="text-xs font-bold text-[#2563EB] mb-0.5">📍 {modalContent.eventTitle}</div>
-                <div className="text-sm font-black text-[#0F172A] truncate max-w-[260px]">{modalContent.title}</div>
+                <div className="text-sm lg:text-base font-black text-[#0F172A] truncate">{modalContent.title}</div>
               </div>
               <button 
                 onClick={() => setModalContent(null)}
@@ -1965,13 +2148,13 @@ const handleConfirmAdminPassword = (e) => {
             
             <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y">
               {modalContent.webUrl ? (
-                <div className="h-[62vh] flex flex-col space-y-2">
+                <div className="h-[62vh] lg:h-[70vh] flex flex-col space-y-2">
                   <iframe 
                     src={modalContent.webUrl} 
                     title="報告預覽" 
                     className="w-full flex-1 border border-gray-200 rounded-lg shadow-inner bg-white"
                   />
-                  <div className="flex justify-between items-center text-[10px] text-gray-500 pt-1 shrink-0">
+                  <div className="flex justify-between items-center text-[10px] lg:text-xs text-gray-500 pt-1 shrink-0">
                     <span>💡 若內容無法載入，可點右側：</span>
                     <a 
                       href={modalContent.webUrl} 
@@ -1979,7 +2162,7 @@ const handleConfirmAdminPassword = (e) => {
                       rel="noreferrer" 
                       className="text-blue-600 underline font-bold flex items-center"
                     >
-                      於新視窗開啟 <ExternalLink size={10} className="ml-0.5" />
+                      於新視窗開啟 <ExternalLink size={11} className="ml-0.5" />
                     </a>
                   </div>
                 </div>
@@ -1989,7 +2172,7 @@ const handleConfirmAdminPassword = (e) => {
                   <div className="text-[10px] text-gray-400">💡 可於視窗中自由查看清晰路線細節</div>
                 </div>
               ) : (
-                <div className="text-xs text-gray-700 whitespace-pre-line leading-relaxed bg-gray-50 p-3 rounded-xl border border-gray-200">
+                <div className="text-xs lg:text-sm text-gray-700 whitespace-pre-line leading-relaxed bg-gray-50 p-4 rounded-xl border border-gray-200">
                   {modalContent.text}
                 </div>
               )}
@@ -2068,7 +2251,6 @@ const handleConfirmAdminPassword = (e) => {
             className="bg-white rounded-2xl max-w-6xl w-full h-[92vh] shadow-2xl flex flex-col font-sans overflow-hidden border border-gray-200 print-target-modal"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* 頂部操作按鈕 (no-print) */}
             <div className="p-3 bg-gray-50 border-b flex justify-between items-center shrink-0 no-print">
               <div className="flex items-center space-x-2">
                 <span className="font-bold text-sm text-[#0F172A]">📊 外資矩陣行程總表預覽</span>
@@ -2092,11 +2274,8 @@ const handleConfirmAdminPassword = (e) => {
               </div>
             </div>
 
-            {/* 表格容器 */}
             <div className="flex-1 overflow-auto p-4 md:p-6 bg-white print:p-0 print:overflow-visible">
               <div className="w-full border border-gray-300 rounded overflow-hidden bg-white print-table-wrapper print:border-gray-400">
-                
-                {/* 報表大標題與動態圖例 */}
                 <div className="px-3 py-2 bg-white border-b border-gray-300 flex justify-between items-center shrink-0">
                   <div className="flex items-baseline space-x-3">
                     <h1 className="text-2xl font-black tracking-tight text-[#003B73] font-serif">行程表</h1>
@@ -2105,7 +2284,6 @@ const handleConfirmAdminPassword = (e) => {
                     </span>
                   </div>
 
-                  {/* 動態圖例：根據當前活動是否存在而精準顯示 */}
                   <div className="flex items-center space-x-3 text-[10px] font-bold text-gray-700">
                     {hasTripEvents && (
                       <div className="flex items-center">
@@ -2125,7 +2303,6 @@ const handleConfirmAdminPassword = (e) => {
                   </div>
                 </div>
 
-                {/* 橫向矩陣表格 */}
                 <table className="w-full border-collapse text-left text-[10px] table-fixed">
                   <thead>
                     <tr className="bg-[#003B73] text-white">
@@ -2154,7 +2331,6 @@ const handleConfirmAdminPassword = (e) => {
                     </tr>
                   </thead>
                   <tbody>
-                    {/* 上午區塊 */}
                     <tr className="border-b border-gray-300">
                       <td className="p-1 text-center font-bold bg-[#F8FAFC] border-r border-gray-300 text-gray-700 align-middle">
                         上午
@@ -2178,7 +2354,6 @@ const handleConfirmAdminPassword = (e) => {
                       })}
                     </tr>
 
-                    {/* 午餐區塊 */}
                     <tr className="border-b border-gray-300 bg-[#FAFAFA]">
                       <td className="p-1 text-center font-bold bg-[#F1F5F9] border-r border-gray-300 text-gray-700 align-middle">
                         午餐
@@ -2204,7 +2379,6 @@ const handleConfirmAdminPassword = (e) => {
                       })}
                     </tr>
 
-                    {/* 下午區塊 */}
                     <tr>
                       <td className="p-1 text-center font-bold bg-[#F8FAFC] border-r border-gray-300 text-gray-700 align-middle">
                         下午
@@ -2232,7 +2406,6 @@ const handleConfirmAdminPassword = (e) => {
               </div>
             </div>
             
-            {/* 視窗底部列 (no-print) */}
             <div className="p-3 bg-gray-50 border-t flex justify-end shrink-0 no-print">
               <button 
                 onClick={() => setShowMatrixModal(false)}
@@ -2244,8 +2417,6 @@ const handleConfirmAdminPassword = (e) => {
           </div>
         </div>
       )}
-      
-    </>
+    </div>
   );
 }
-
