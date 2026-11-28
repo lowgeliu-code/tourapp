@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Calendar, CheckSquare, Info, MapPin, User,
   Bell, ExternalLink, Settings, Edit3, Save,
-  Plane, Coffee, Store, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, Star, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone, Sun, Moon
+  Plane, Coffee, Store, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, Star, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone, Sun, Moon, Download
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -116,6 +116,10 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState('itinerary');
   const [isAdmin, setIsAdmin] = useState(false);
+  const isAdminRef = useRef(false);
+  useEffect(() => {
+    isAdminRef.current = isAdmin;
+  }, [isAdmin]);
   const [selectedDay, setSelectedDay] = useState(1);
   const [appData, setAppData] = useState(defaultData);
   const [editData, setEditData] = useState(defaultData);
@@ -692,7 +696,9 @@ export default function App() {
             : defaultData.infoCards
         };
         setAppData(mergedData);
-        setEditData(mergedData); 
+        if (!isAdminRef.current) {
+          setEditData(mergedData);
+        }
       } else {
         const initialData = {
           ...defaultData,
@@ -800,6 +806,7 @@ export default function App() {
   const handleConfirmAdminPassword = (e) => {
     if (e) e.preventDefault();
     if (passwordInput === "1234") {
+      setEditData(appData);
       setIsAdmin(true);
       setShowPasswordModal(false);
       setPasswordInput("");
@@ -807,6 +814,46 @@ export default function App() {
     } else {
       alert("❌ 密碼錯誤");
     }
+  };
+
+  const handleExportJsonBackup = () => {
+    try {
+      const payload = isAdmin ? editData : appData;
+      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const safeTitle = String(payload?.eventTitle || currentTourId).replace(/[\\/:*?"<>|]/g, '_').slice(0, 24);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      triggerFileDownload(blob, `${safeTitle}_行程備份_${stamp}.json`);
+    } catch (err) {
+      alert(`匯出備份失敗：${err.message || err}`);
+    }
+  };
+
+  const handleImportJsonBackup = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(String(ev.target?.result || '{}'));
+        if (!parsed || typeof parsed !== 'object' || !parsed.itinerary) {
+          alert('❌ 檔案格式不正確，請選擇由本系統匯出的行程備份 JSON 檔。');
+          return;
+        }
+        const merged = {
+          ...defaultData,
+          ...parsed,
+          infoCards: (Array.isArray(parsed.infoCards) && parsed.infoCards.length > 0)
+            ? parsed.infoCards
+            : defaultData.infoCards
+        };
+        setEditData(merged);
+        alert('✅ 已載入備份資料至編輯區！確認無誤後請點「儲存並同步雲端」完成還原。');
+      } catch (err) {
+        alert(`❌ 解析 JSON 失敗：${err.message || err}`);
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
   };
 
   const handleEventChange = (day, index, field, value) => {
@@ -1440,7 +1487,7 @@ export default function App() {
                 </div>
 
                 {/* 當日主題標題列 */}
-                <div className={`text-center ${d('lg:text-left lg:flex lg:items-center lg:gap-3 lg:bg-white lg:border lg:border-[#CBD5E1] lg:rounded-lg lg:px-4 lg:py-3')} border-b border-[#CBD5E1] pb-4 mb-5`}>
+                <div className={`tour-day-header text-center ${d('lg:text-left lg:flex lg:items-center lg:gap-3 lg:bg-white lg:border lg:border-[#CBD5E1] lg:rounded-lg lg:px-4 lg:py-3')} border-b border-[#CBD5E1] pb-4 mb-5`}>
                   <span className="bg-[#1E293B] text-white font-mono text-[10px] font-bold px-2.5 py-1 rounded mb-1.5 lg:mb-0 inline-block tracking-wider shrink-0">
                     DAY {selectedDay} · {currentDay?.date} ({currentDay?.weekday})
                   </span>
@@ -2126,6 +2173,21 @@ export default function App() {
                 >
                   {copied ? <><Check size={12} className="text-green-600 mr-1" />已複製</> : <><Copy size={12} className="mr-1" />分享連結</>}
                 </button>
+                <button
+                  type="button"
+                  onClick={handleExportJsonBackup}
+                  title="下載目前行程 JSON 備份檔"
+                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded border border-gray-300 shrink-0 flex items-center text-[11px]"
+                >
+                  <Download size={12} className="mr-1" />備份
+                </button>
+                <label
+                  title="從 JSON 備份檔還原行程"
+                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded border border-gray-300 shrink-0 flex items-center text-[11px] cursor-pointer"
+                >
+                  <Upload size={12} className="mr-1" />還原
+                  <input type="file" accept="application/json,.json" className="hidden" onChange={handleImportJsonBackup} />
+                </label>
               </div>
 
               <div className={`flex flex-col ${d('lg:flex-row lg:items-center')} gap-1.5`}>
