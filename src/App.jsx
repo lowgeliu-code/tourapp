@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Calendar, CheckSquare, Info, MapPin, User,
   Bell, ExternalLink, Settings, Edit3, Save,
-  Plane, Coffee, Store, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, Star, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone
+  Plane, Coffee, Store, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, Star, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone, Sun, Moon
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -124,6 +124,34 @@ export default function App() {
   // 電腦版可一鍵切換預覽手機寬度（預設為電腦寬版）
   const [forceMobileView, setForceMobileView] = useState(false);
   const d = (desktopClasses) => (forceMobileView ? '' : desktopClasses);
+
+  // 個人化深淺色模式與字體大小（各自保留於本機瀏覽器 localStorage）
+  const [themeMode, setThemeMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('tourapp_theme');
+      return saved === 'light' ? 'light' : 'dark';
+    } catch (e) {
+      return 'dark';
+    }
+  });
+  const [fontSize, setFontSize] = useState(() => {
+    try {
+      const saved = localStorage.getItem('tourapp_font_size');
+      return (saved === 'lg' || saved === 'xl') ? saved : 'std';
+    } catch (e) {
+      return 'std';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', themeMode);
+    try { localStorage.setItem('tourapp_theme', themeMode); } catch (e) {}
+  }, [themeMode]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-font-size', fontSize);
+    try { localStorage.setItem('tourapp_font_size', fontSize); } catch (e) {}
+  }, [fontSize]);
 
   const [modalContent, setModalContent] = useState(null);
   const [exportingDm, setExportingDm] = useState(false);
@@ -1899,7 +1927,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#E2E8F0]">
+    <div className="tour-app-root min-h-screen bg-[#E2E8F0]">
       <style>{`
         @media print {
           @page {
@@ -1985,8 +2013,51 @@ export default function App() {
               </div>
             )}
 
-            {/* 右側：桌機/手機視圖切換 + 管理解鎖 + 電腦版儲存按鈕 */}
-            <div className="flex items-center gap-1.5 shrink-0 font-mono">
+            {/* 右側：字體大小 + 深淺色切換 + 桌機/手機視圖切換 + 管理解鎖 + 電腦版儲存按鈕 */}
+            <div className="flex items-center gap-1.5 shrink-0 font-mono flex-wrap justify-end">
+              <div className="tour-font-control" role="group" aria-label="字體大小調整">
+                <button
+                  type="button"
+                  data-size="std"
+                  onClick={() => setFontSize('std')}
+                  title="標準字體"
+                  className={`tour-font-seg ${fontSize === 'std' ? 'is-active' : ''}`}
+                >
+                  A
+                </button>
+                <button
+                  type="button"
+                  data-size="lg"
+                  onClick={() => setFontSize('lg')}
+                  title="大字體"
+                  className={`tour-font-seg ${fontSize === 'lg' ? 'is-active' : ''}`}
+                >
+                  A+
+                </button>
+                <button
+                  type="button"
+                  data-size="xl"
+                  onClick={() => setFontSize('xl')}
+                  title="特大字體"
+                  className={`tour-font-seg ${fontSize === 'xl' ? 'is-active' : ''}`}
+                >
+                  A++
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+                title={themeMode === 'dark' ? '切換為淺色模式' : '切換為深色模式'}
+                className="tour-theme-btn"
+              >
+                {themeMode === 'dark' ? (
+                  <><Sun size={13} /> <span className="hidden sm:inline">淺色</span></>
+                ) : (
+                  <><Moon size={13} /> <span className="hidden sm:inline">深色</span></>
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={() => setForceMobileView((prev) => !prev)}
@@ -2130,7 +2201,7 @@ export default function App() {
           }}
         >
           <div 
-            className={`bg-white rounded-2xl max-w-md ${d('lg:max-w-3xl')} w-full p-4 lg:p-5 shadow-2xl border border-gray-100 space-y-3 font-mono relative flex flex-col max-h-[88vh] overscroll-contain`}
+            className={`tour-modal-surface bg-white rounded-2xl max-w-md ${d('lg:max-w-3xl')} w-full p-4 lg:p-5 shadow-2xl border border-gray-100 space-y-3 font-mono relative flex flex-col max-h-[88vh] overscroll-contain`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-start border-b pb-2 shrink-0">
@@ -2198,7 +2269,7 @@ export default function App() {
         >
           <form
             onSubmit={handleConfirmAdminPassword}
-            className="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-gray-200 space-y-3 font-mono"
+            className="tour-modal-surface bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-gray-200 space-y-3 font-mono"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center border-b pb-2">

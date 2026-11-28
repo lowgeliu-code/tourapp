@@ -1,0 +1,332 @@
+/* ==========================================================================
+   Tour App — Accessible Font Scaling (A / A+ / A++) & Institutional Dark/Light Theme
+   ========================================================================== */
+
+:root {
+  --tour-scale: 1.08;
+  --tour-bg-outer: #ECEAE3;
+  --tour-bg-main: #F6F4EF;
+  --tour-bg-card: #FFFFFF;
+  --tour-bg-sub: #F9F7F2;
+  --tour-bg-hover: #EFECE4;
+  --tour-border: #D9D3C7;
+  --tour-border-subtle: #EAE5DB;
+  --tour-text-main: #181A17;
+  --tour-text-sub: #474D45;
+  --tour-text-muted: #6C7269;
+  --tour-gold: #A67229;
+  --tour-gold-soft: rgba(166, 114, 41, 0.10);
+  --tour-gold-border: rgba(166, 114, 41, 0.42);
+}
+
+html[data-font-size="std"] {
+  font-size: 16.5px;
+  --tour-scale: 1.08;
+}
+
+html[data-font-size="lg"] {
+  font-size: 18.5px;
+  --tour-scale: 1.22;
+}
+
+html[data-font-size="xl"] {
+  font-size: 20.5px;
+  --tour-scale: 1.36;
+}
+
+/* Scale Tailwind arbitrary pixel text utilities cleanly outside print modal */
+.tour-app-root .app-main-view .text-\[8px\]  { font-size: calc(9px * var(--tour-scale)) !important; }
+.tour-app-root .app-main-view .text-\[9px\]  { font-size: calc(10px * var(--tour-scale)) !important; }
+.tour-app-root .app-main-view .text-\[10px\] { font-size: calc(11px * var(--tour-scale)) !important; }
+.tour-app-root .app-main-view .text-\[11px\] { font-size: calc(12px * var(--tour-scale)) !important; }
+.tour-modal-surface .text-\[10px\] { font-size: calc(11px * var(--tour-scale)) !important; }
+.tour-modal-surface .text-\[11px\] { font-size: calc(12px * var(--tour-scale)) !important; }
+
+/* Segmented Font Size Control & Theme Toggle */
+.tour-font-control {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+}
+
+.tour-font-seg {
+  background: transparent;
+  color: #475569;
+  border: none;
+  border-right: 1px solid #CBD5E1;
+  padding: 5px 8px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tour-font-seg:last-child { border-right: none; }
+.tour-font-seg[data-size="std"] { font-size: 12px; }
+.tour-font-seg[data-size="lg"]  { font-size: 14px; }
+.tour-font-seg[data-size="xl"]  { font-size: 16px; }
+.tour-font-seg:hover { background: #E2E8F0; color: #0F172A; }
+.tour-font-seg.is-active {
+  background: rgba(166, 114, 41, 0.14);
+  color: #A67229;
+}
+
+.tour-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid rgba(166, 114, 41, 0.45);
+  background: rgba(166, 114, 41, 0.08);
+  color: #A67229;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.tour-theme-btn:hover {
+  background: rgba(166, 114, 41, 0.16);
+  border-color: #A67229;
+}
+
+/* ==========================================================================
+   Institutional Obsidian Dark Mode (Matches EXEC DESK Panel & Ecosystem)
+   Note: .print-target-modal is intentionally excluded so PDF/Print stays white.
+   ========================================================================== */
+html[data-theme="dark"] {
+  --tour-bg-outer: #0E100E;
+  --tour-bg-main: #121412;
+  --tour-bg-card: #181B18;
+  --tour-bg-sub: #1E221E;
+  --tour-bg-hover: #252A25;
+  --tour-border: #2A2F2A;
+  --tour-border-subtle: #212621;
+  --tour-text-main: #EFF1EC;
+  --tour-text-sub: #C2C7BF;
+  --tour-text-muted: #868C83;
+  --tour-gold: #C99752;
+  --tour-gold-soft: rgba(201, 151, 82, 0.12);
+  --tour-gold-border: rgba(201, 151, 82, 0.44);
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] body {
+  background-color: #0E100E;
+  color: #EFF1EC;
+}
+
+html[data-theme="dark"] .tour-app-root {
+  background-color: #0E100E !important;
+  color: #EFF1EC !important;
+}
+
+html[data-theme="dark"] .tour-app-root .app-main-view {
+  background-color: #121412 !important;
+  border-color: #262B26 !important;
+  color: #EFF1EC !important;
+}
+
+/* Controls in dark mode */
+html[data-theme="dark"] .tour-font-control {
+  background: #171A17;
+  border-color: #2E342E;
+}
+
+html[data-theme="dark"] .tour-font-seg {
+  color: #B4B9B1;
+  border-right-color: #2E342E;
+}
+
+html[data-theme="dark"] .tour-font-seg:hover {
+  background: #242924;
+  color: #EFF1EC;
+}
+
+html[data-theme="dark"] .tour-font-seg.is-active {
+  background: rgba(201, 151, 82, 0.16);
+  color: #DDB06C;
+}
+
+html[data-theme="dark"] .tour-theme-btn {
+  background: rgba(201, 151, 82, 0.10);
+  border-color: rgba(201, 151, 82, 0.45);
+  color: #DDB06C;
+}
+
+html[data-theme="dark"] .tour-theme-btn:hover {
+  background: rgba(201, 151, 82, 0.20);
+  border-color: #C99752;
+}
+
+/* Surfaces */
+html[data-theme="dark"] .app-main-view .bg-white,
+html[data-theme="dark"] .tour-modal-surface.bg-white,
+html[data-theme="dark"] .tour-modal-surface .bg-white {
+  background-color: #181B18 !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-\[\#F8FAFC\],
+html[data-theme="dark"] .app-main-view .bg-\[\#F1F5F9\],
+html[data-theme="dark"] .app-main-view .bg-gray-50,
+html[data-theme="dark"] .app-main-view .bg-gray-100,
+html[data-theme="dark"] .app-main-view .bg-slate-100,
+html[data-theme="dark"] .tour-modal-surface .bg-gray-50,
+html[data-theme="dark"] .tour-modal-surface .bg-gray-100 {
+  background-color: #1E221E !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-slate-200,
+html[data-theme="dark"] .app-main-view .bg-gray-200\/70 {
+  background-color: #292E29 !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-blue-50,
+html[data-theme="dark"] .app-main-view .bg-blue-100 {
+  background-color: rgba(201, 151, 82, 0.14) !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-red-50 {
+  background-color: rgba(217, 107, 115, 0.14) !important;
+}
+
+/* Hero / Dark accent cards refined with obsidian & champagne gold */
+html[data-theme="dark"] .app-main-view .bg-\[\#1A2332\] {
+  background-color: #171B18 !important;
+  border-color: #C99752 !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-\[\#111827\] {
+  background-color: #121512 !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-\[\#1E293B\] {
+  background-color: #272D27 !important;
+  border-color: #C99752 !important;
+  color: #EFF1EC !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-\[\#2563EB\],
+html[data-theme="dark"] .app-main-view .bg-\[\#3B82F6\],
+html[data-theme="dark"] .app-main-view .bg-blue-600,
+html[data-theme="dark"] .tour-modal-surface .bg-\[\#2563EB\],
+html[data-theme="dark"] .tour-modal-surface .bg-\[\#1E293B\] {
+  background-color: #C99752 !important;
+  color: #111210 !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-\[\#2563EB\]:hover,
+html[data-theme="dark"] .app-main-view .bg-blue-600:hover,
+html[data-theme="dark"] .tour-modal-surface .bg-\[\#2563EB\]:hover,
+html[data-theme="dark"] .tour-modal-surface .bg-\[\#1E293B\]:hover {
+  background-color: #DDB06C !important;
+}
+
+/* Borders */
+html[data-theme="dark"] .app-main-view .border-\[\#CBD5E1\],
+html[data-theme="dark"] .app-main-view .border-gray-200,
+html[data-theme="dark"] .app-main-view .border-gray-300,
+html[data-theme="dark"] .app-main-view .border-slate-200,
+html[data-theme="dark"] .app-main-view .border-gray-100,
+html[data-theme="dark"] .app-main-view .border-\[\#F1F5F9\],
+html[data-theme="dark"] .tour-modal-surface,
+html[data-theme="dark"] .tour-modal-surface .border-gray-100,
+html[data-theme="dark"] .tour-modal-surface .border-gray-200,
+html[data-theme="dark"] .tour-modal-surface .border-gray-300,
+html[data-theme="dark"] .tour-modal-surface .border-b {
+  border-color: #2A2F2A !important;
+}
+
+html[data-theme="dark"] .app-main-view .border-\[\#2563EB\],
+html[data-theme="dark"] .app-main-view .border-blue-200,
+html[data-theme="dark"] .app-main-view .border-blue-100 {
+  border-color: rgba(201, 151, 82, 0.50) !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-\[\#CBD5E1\] {
+  background-color: #2E342E !important;
+}
+
+/* Typography in dark mode */
+html[data-theme="dark"] .app-main-view .text-\[\#0F172A\],
+html[data-theme="dark"] .app-main-view .text-\[\#1E293B\],
+html[data-theme="dark"] .tour-modal-surface .text-\[\#0F172A\] {
+  color: #EFF1EC !important;
+}
+
+html[data-theme="dark"] .app-main-view .text-\[\#334155\],
+html[data-theme="dark"] .app-main-view .text-\[\#475569\],
+html[data-theme="dark"] .app-main-view .text-gray-700,
+html[data-theme="dark"] .app-main-view .text-slate-700,
+html[data-theme="dark"] .tour-modal-surface .text-gray-700 {
+  color: #C7CCC4 !important;
+}
+
+html[data-theme="dark"] .app-main-view .text-gray-600,
+html[data-theme="dark"] .app-main-view .text-gray-500,
+html[data-theme="dark"] .app-main-view .text-slate-600,
+html[data-theme="dark"] .app-main-view .text-\[\#64748B\],
+html[data-theme="dark"] .tour-modal-surface .text-gray-500 {
+  color: #969C93 !important;
+}
+
+html[data-theme="dark"] .app-main-view .text-gray-400,
+html[data-theme="dark"] .tour-modal-surface .text-gray-400 {
+  color: #777D74 !important;
+}
+
+html[data-theme="dark"] .app-main-view .text-\[\#2563EB\],
+html[data-theme="dark"] .app-main-view .text-\[\#60A5FA\],
+html[data-theme="dark"] .app-main-view .text-blue-800,
+html[data-theme="dark"] .app-main-view .text-blue-600,
+html[data-theme="dark"] .tour-modal-surface .text-\[\#2563EB\],
+html[data-theme="dark"] .tour-modal-surface .text-blue-600 {
+  color: #DDB06C !important;
+}
+
+/* Hover refinements */
+html[data-theme="dark"] .app-main-view .hover\:bg-white:hover,
+html[data-theme="dark"] .app-main-view .hover\:bg-\[\#F8FAFC\]:hover,
+html[data-theme="dark"] .app-main-view .hover\:bg-gray-100:hover,
+html[data-theme="dark"] .app-main-view .hover\:bg-gray-200:hover,
+html[data-theme="dark"] .app-main-view .hover\:bg-\[\#E2E8F0\]:hover,
+html[data-theme="dark"] .app-main-view .hover\:bg-slate-200:hover {
+  background-color: #262B26 !important;
+}
+
+/* Inputs, textareas, selects in dark mode */
+html[data-theme="dark"] .app-main-view input,
+html[data-theme="dark"] .app-main-view textarea,
+html[data-theme="dark"] .app-main-view select,
+html[data-theme="dark"] .tour-modal-surface input {
+  background-color: #101210 !important;
+  color: #EFF1EC !important;
+  border-color: #313731 !important;
+}
+
+html[data-theme="dark"] .app-main-view input::placeholder,
+html[data-theme="dark"] .app-main-view textarea::placeholder,
+html[data-theme="dark"] .tour-modal-surface input::placeholder {
+  color: #737970 !important;
+}
+
+html[data-theme="dark"] .app-main-view input:focus,
+html[data-theme="dark"] .app-main-view textarea:focus,
+html[data-theme="dark"] .app-main-view select:focus,
+html[data-theme="dark"] .tour-modal-surface input:focus {
+  border-color: #C99752 !important;
+}
+
+/* Keep icons inside gold primary buttons readable dark */
+html[data-theme="dark"] .app-main-view .bg-\[\#2563EB\] svg,
+html[data-theme="dark"] .app-main-view .bg-blue-600 svg {
+  color: #111210 !important;
+}

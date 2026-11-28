@@ -1,0 +1,11 @@
+{
+  "auto-sync-github-main": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/sync_github_main.py",
+        "timeout": 12
+      }
+    ]
+  }
+}
