@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   Calendar, CheckSquare, Info, MapPin, User,
   Bell, ExternalLink, Settings, Edit3, Save,
-  Plane, Coffee, Store, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, Star, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone, Sun, Moon, Download
+  Plane, Coffee, Store, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, Star, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone, Sun, Moon, Download, Search, BookOpen, Globe, Lock
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -160,6 +160,257 @@ export default function App() {
   const [modalContent, setModalContent] = useState(null);
   const [exportingDm, setExportingDm] = useState(false);
   const [includePngWithDm, setIncludePngWithDm] = useState(false);
+
+  // ===== 研究助理資料庫串接（預設私密，僅管理員手動觸發）=====
+  const [researchApiBase, setResearchApiBase] = useState(() => {
+    try {
+      return (localStorage.getItem('tourapp_research_api_base') || 'https://webex-ai-backend-us.onrender.com').replace(/\/+$/, '');
+    } catch (e) {
+      return 'https://webex-ai-backend-us.onrender.com';
+    }
+  });
+  const [researchToken, setResearchToken] = useState(() => {
+    try {
+      return localStorage.getItem('tourapp_research_token') || '';
+    } catch (e) {
+      return '';
+    }
+  });
+  const [reportModal, setReportModal] = useState(null); // { day, idx, title }
+  const [reportQuery, setReportQuery] = useState('');
+  const [reportResults, setReportResults] = useState([]);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState('');
+  const [reportSelectedIds, setReportSelectedIds] = useState([]);
+  const [reportAppendSummary, setReportAppendSummary] = useState(true);
+  const [showTokenSettings, setShowTokenSettings] = useState(false);
+  const [calSyncBusyKey, setCalSyncBusyKey] = useState('');
+  const [calSyncPrompt, setCalSyncPrompt] = useState(null); // { day, idx, ev, dateIso }
+  const reportSearchSeqRef = useRef(0);
+
+  useEffect(() => {
+    try { localStorage.setItem('tourapp_research_api_base', String(researchApiBase || '').replace(/\/+$/, '')); } catch (e) {}
+  }, [researchApiBase]);
+  useEffect(() => {
+    try { localStorage.setItem('tourapp_research_token', String(researchToken || '')); } catch (e) {}
+  }, [researchToken]);
+
+  const isVisitOrBoothEvent = (ev) => {
+    const ic = String(ev?.icon || 'activity');
+    if (ic === 'activity' || ic === 'guide') return true;
+    return /參訪|拜訪|攤位/.test(`${ev?.title || ''} ${ev?.subtitle || ''}`);
+  };
+
+  const inferIsoDateFromTour = (tourEventDate, dayDate) => {
+    const dMatch = String(dayDate || '').match(/(\d{1,2})\s*[\/\-月]\s*(\d{1,2})/);
+    if (!dMatch) return '';
+    const dMo = Number(dMatch[1]);
+    const dDay = Number(dMatch[2]);
+    const yMatch = String(tourEventDate || '').match(/(20\d{2})/);
+    let year = yMatch ? Number(yMatch[1]) : new Date().getFullYear();
+    const smMatch = String(tourEventDate || '').match(/20\d{2}[.\-\/](\d{1,2})/);
+    if (smMatch && Number(smMatch[1]) === 12 && dMo === 1) year += 1;
+    if (dMo < 1 || dMo > 12 || dDay < 1 || dDay > 31) return '';
+    return `${String(year).padStart(4, '0')}-${String(dMo).padStart(2, '0')}-${String(dDay).padStart(2, '0')}`;
+  };
+
+  const runReportSearch = async (queryText, tokenOverride) => {
+    const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+    const tok = String(tokenOverride !== undefined ? tokenOverride : researchToken || '').trim();
+    if (!base) {
+      setReportError('請先設定研究助理後端網址。');
+      return;
+    }
+    if (!tok) {
+      setShowTokenSettings(true);
+      setReportError('請先輸入研究助理存取密碼（僅保存在本機瀏覽器，不會上傳至 Firebase）。');
+      return;
+    }
+    const mySeq = ++reportSearchSeqRef.current;
+    setReportLoading(true);
+    setReportError('');
+    try {
+      const qs = new URLSearchParams({ q: String(queryText || '').trim(), limit: '20' });
+      const res = await fetch(`${base}/api/tour/reports/search?${qs.toString()}`, {
+        method: 'GET',
+        headers: { 'X-Panel-Token': tok },
+      });
+      const data = await res.json().catch(() => null);
+      if (mySeq !== reportSearchSeqRef.current) return;
+      if (res.status === 401) {
+        setShowTokenSettings(true);
+        setReportError('存取密碼驗證失敗（401），請確認是否輸入正確的控制面板密碼。');
+        setReportResults([]);
+        return;
+      }
+      if (!res.ok || !data || data.status !== 'ok') {
+        setReportError((data && data.message) || `搜尋失敗（HTTP ${res.status}）`);
+        setReportResults([]);
+        return;
+      }
+      setReportResults(Array.isArray(data.items) ? data.items : []);
+      setReportSelectedIds([]);
+      setShowTokenSettings(false);
+    } catch (err) {
+      if (mySeq !== reportSearchSeqRef.current) return;
+      setReportError(`連線研究資料庫失敗：${err.message || err}`);
+      setReportResults([]);
+    } finally {
+      if (mySeq === reportSearchSeqRef.current) setReportLoading(false);
+    }
+  };
+
+  const openImportReportModal = (day, idx, ev) => {
+    const initQ = String(ev?.title || '').trim();
+    setReportModal({ day, idx, title: initQ || '參訪行程' });
+    setReportQuery(initQ);
+    setReportResults([]);
+    setReportSelectedIds([]);
+    setReportError('');
+    setShowTokenSettings(!String(researchToken || '').trim());
+    if (String(researchToken || '').trim()) {
+      runReportSearch(initQ);
+    }
+  };
+
+  const toggleSelectReport = (id) => {
+    setReportSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const applyImportedReports = () => {
+    if (!reportModal) return;
+    const picked = reportResults.filter((it) => reportSelectedIds.includes(it.id));
+    if (!picked.length) {
+      alert('請先勾選至少一篇要匯入的報告。');
+      return;
+    }
+    const { day, idx } = reportModal;
+    setEditData((prev) => {
+      const events = [...(prev?.itinerary?.[day]?.events || [])];
+      const curEv = { ...(events[idx] || {}) };
+      const curAtts = Array.isArray(curEv.attachments)
+        ? curEv.attachments.filter((a) => a && (a.name || a.url))
+        : [];
+      const existingUrls = new Set(curAtts.map((a) => String(a.url || '').trim()));
+      const addedNotes = [];
+      picked.forEach((rep) => {
+        const safeUrl = /^https?:\/\//i.test(String(rep.url || '').trim()) ? String(rep.url).trim() : '';
+        const dispName = `[${rep.org || rep.date || '研究報告'}] ${rep.title}`.slice(0, 60);
+        if (safeUrl && !existingUrls.has(safeUrl)) {
+          curAtts.push({ name: dispName, url: safeUrl });
+          existingUrls.add(safeUrl);
+        }
+        if (reportAppendSummary && (rep.summary || rep.full_summary)) {
+          const dtTag = rep.date ? `(${rep.date}) ` : '';
+          const orgTag = rep.org ? `【${rep.org}】` : '';
+          addedNotes.push(`• ${dtTag}${orgTag}${rep.title}\n  ${String(rep.summary || rep.full_summary).trim().slice(0, 320)}`);
+        }
+      });
+      curEv.attachments = curAtts.length > 0 ? curAtts : [{ name: '', url: '' }];
+      if (addedNotes.length > 0) {
+        curEv.showResearch = true;
+        const prevRp = String(curEv.researchPoint || '').trim();
+        curEv.researchPoint = prevRp ? `${prevRp}\n\n${addedNotes.join('\n\n')}` : addedNotes.join('\n\n');
+      }
+      events[idx] = curEv;
+      return {
+        ...prev,
+        itinerary: { ...prev.itinerary, [day]: { ...prev.itinerary[day], events } },
+      };
+    });
+    setReportModal(null);
+    alert(`✅ 已匯入 ${picked.length} 篇報告至本參訪站！記得點右上角「儲存並同步雲端」保存。`);
+  };
+
+  const openCalendarSyncPrompt = (day, idx, ev) => {
+    if (!String(researchToken || '').trim()) {
+      setShowTokenSettings(true);
+      openImportReportModal(day, idx, ev);
+      return;
+    }
+    const dayObj = editData?.itinerary?.[day] || {};
+    const guessed = inferIsoDateFromTour(editData?.eventDate, dayObj?.date);
+    setCalSyncPrompt({ day, idx, ev, dateIso: guessed || '' });
+  };
+
+  const confirmSyncStopToCalendar = async () => {
+    if (!calSyncPrompt) return;
+    const { day, idx, ev, dateIso } = calSyncPrompt;
+    const cleanDate = String(dateIso || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+      alert('請填寫正確的 YYYY-MM-DD 日期再發布至近期行程。');
+      return;
+    }
+    const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+    const tok = String(researchToken || '').trim();
+    const busyK = `${day}_${idx}`;
+    setCalSyncBusyKey(busyK);
+    try {
+      const res = await fetch(`${base}/api/tour/calendar/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Panel-Token': tok },
+        body: JSON.stringify({
+          tour_id: currentTourId || 'default',
+          event_id: ev?.calendarEventId || '',
+          icon: ev?.icon || 'activity',
+          title: ev?.title || '',
+          company: ev?.title || '',
+          subtitle: ev?.subtitle || '',
+          note: ev?.note || '',
+          map_url: ev?.mapUrl || '',
+          research_point: ev?.showResearch ? (ev?.researchPoint || '') : '',
+          event_date: cleanDate,
+          start_time: ev?.time || '09:00',
+          end_time: ev?.endTime || '',
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.status !== 'ok') {
+        alert(`⚠️ 同步失敗：${(data && data.message) || `HTTP ${res.status}`}`);
+        return;
+      }
+      handleEventChange(day, idx, 'calendarEventId', data.event_id);
+      handleEventChange(day, idx, 'calendarEventDate', cleanDate);
+      setCalSyncPrompt(null);
+      alert('✅ 已選擇性發布至「近期行程」！請記得點「儲存並同步雲端」保留同步標記。');
+    } catch (err) {
+      alert(`⚠️ 同步連線異常：${err.message || err}`);
+    } finally {
+      setCalSyncBusyKey('');
+    }
+  };
+
+  const unsyncStopFromCalendar = async (day, idx, ev) => {
+    const calId = String(ev?.calendarEventId || '').trim();
+    if (!calId) return;
+    if (!window.confirm('確定要將此參訪站從「近期行程」撤回，恢復為僅私下可見？')) return;
+    const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+    const tok = String(researchToken || '').trim();
+    if (!tok) {
+      alert('請先在「匯入報告」視窗設定研究助理存取密碼。');
+      return;
+    }
+    const busyK = `${day}_${idx}`;
+    setCalSyncBusyKey(busyK);
+    try {
+      const res = await fetch(`${base}/api/tour/calendar/sync/${encodeURIComponent(calId)}`, {
+        method: 'DELETE',
+        headers: { 'X-Panel-Token': tok },
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.status !== 'ok') {
+        alert(`⚠️ 撤回失敗：${(data && data.message) || `HTTP ${res.status}`}`);
+        return;
+      }
+      handleEventChange(day, idx, 'calendarEventId', '');
+      handleEventChange(day, idx, 'calendarEventDate', '');
+      alert('✅ 已從「近期行程」撤回，恢復為私下行程！記得點「儲存並同步雲端」。');
+    } catch (err) {
+      alert(`⚠️ 撤回連線異常：${err.message || err}`);
+    } finally {
+      setCalSyncBusyKey('');
+    }
+  };
 
   const loadScriptOnce = (src) => {
     return new Promise((resolve, reject) => {
@@ -1552,6 +1803,29 @@ export default function App() {
                                     <option value="plane">✈️ 班機</option>
                                     <option value="guide">🚩 導覽 / 展會</option>
                                   </select>
+                                  {isVisitOrBoothEvent(ev) && (
+                                    ev?.calendarEventId ? (
+                                      <button
+                                        type="button"
+                                        disabled={calSyncBusyKey === `${selectedDay}_${idx}`}
+                                        onClick={() => unsyncStopFromCalendar(selectedDay, idx, ev)}
+                                        title={`已同步至近期行程（${ev.calendarEventDate || ''}），點擊撤回為私下行程`}
+                                        className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded border border-emerald-400 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                                      >
+                                        <Globe size={11} /> 已放近期行程 · 撤回
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        disabled={calSyncBusyKey === `${selectedDay}_${idx}`}
+                                        onClick={() => openCalendarSyncPrompt(selectedDay, idx, ev)}
+                                        title="預設僅私下可見；點擊可選擇性發布這站至研究助理「近期行程」"
+                                        className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded border border-gray-300 bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-[#2563EB] hover:border-blue-300 disabled:opacity-50"
+                                      >
+                                        <Lock size={11} /> 私下 · 放上近期行程
+                                      </button>
+                                    )
+                                  )}
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <div className="flex bg-gray-100 rounded border border-gray-300 overflow-hidden">
@@ -1619,9 +1893,20 @@ export default function App() {
                                         </button>
                                       </div>
                                     ))}
-                                    <button onClick={() => addAttachment(selectedDay, idx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded border border-blue-200 border-dashed">
-                                      + 新增附件
-                                    </button>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <button onClick={() => addAttachment(selectedDay, idx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded border border-blue-200 border-dashed">
+                                        + 新增附件
+                                      </button>
+                                      {isVisitOrBoothEvent(ev) && (
+                                        <button
+                                          type="button"
+                                          onClick={() => openImportReportModal(selectedDay, idx, ev)}
+                                          className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 px-2.5 py-1 rounded shadow-sm transition-colors"
+                                        >
+                                          <BookOpen size={11} /> 匯入報告
+                                        </button>
+                                      )}
+                                    </div>
                                   </div>
 
                                   {/* 路線圖 / 照片 */}
@@ -2317,6 +2602,231 @@ export default function App() {
             >
               關閉預覽視窗
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* 匯入研究資料庫相關報告 Modal（僅管理員可用） */}
+      {reportModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 lg:p-6 overscroll-contain no-print"
+          onClick={(e) => { if (e.target === e.currentTarget) setReportModal(null); }}
+        >
+          <div
+            className={`tour-modal-surface bg-white rounded-2xl max-w-lg ${d('lg:max-w-2xl')} w-full p-4 lg:p-5 shadow-2xl border border-gray-200 space-y-3 font-mono relative flex flex-col max-h-[88vh]`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-start border-b border-gray-200 pb-2.5 shrink-0">
+              <div className="min-w-0 pr-4">
+                <div className="text-[11px] font-bold text-indigo-600 flex items-center gap-1">
+                  <BookOpen size={13} /> 從研究資料庫匯入相關報告
+                </div>
+                <div className="text-sm font-black text-[#0F172A] truncate mt-0.5">{reportModal.title}</div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowTokenSettings((v) => !v)}
+                  title="設定研究助理連線密碼"
+                  className="text-gray-500 hover:text-gray-800 p-1.5 bg-gray-100 rounded-full"
+                >
+                  <Settings size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportModal(null)}
+                  className="text-gray-400 hover:text-gray-600 p-1.5 bg-gray-100 rounded-full"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            {showTokenSettings && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-[11px] shrink-0">
+                <div className="font-bold text-amber-800">🔐 研究助理連線設定（僅存於本機瀏覽器，絕不上傳 Firebase）</div>
+                <input
+                  type="password"
+                  value={researchToken}
+                  onChange={(e) => setResearchToken(e.target.value)}
+                  placeholder="輸入研究助理控制面板密碼（PANEL_ACCESS_TOKEN / SALES_PANEL_TOKEN）"
+                  className="w-full px-2.5 py-1.5 border border-amber-300 rounded-lg bg-white text-[#0F172A] focus:outline-none focus:border-indigo-500"
+                />
+                <input
+                  type="text"
+                  value={researchApiBase}
+                  onChange={(e) => setResearchApiBase(e.target.value)}
+                  placeholder="https://webex-ai-backend-us.onrender.com"
+                  className="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg bg-white text-gray-600 text-[10px] focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => { e.preventDefault(); runReportSearch(reportQuery); }}
+              className="flex gap-2 shrink-0"
+            >
+              <input
+                type="text"
+                value={reportQuery}
+                onChange={(e) => setReportQuery(e.target.value)}
+                placeholder="輸入公司名稱、代碼或關鍵字（如 CAPCOM、2330、NVDA）"
+                className="flex-1 text-xs border border-gray-300 rounded-lg px-3 py-2 bg-[#F8FAFC] text-[#0F172A] focus:bg-white focus:border-indigo-500 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={reportLoading}
+                className="inline-flex items-center gap-1 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg shrink-0 disabled:opacity-60"
+              >
+                {reportLoading ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />} 搜尋
+              </button>
+            </form>
+
+            {reportError && (
+              <div className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 shrink-0">
+                {reportError}
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+              {reportLoading ? (
+                <div className="text-center py-10 text-xs text-gray-400">
+                  <Loader2 size={18} className="animate-spin inline mr-1.5" /> 搜尋研究資料庫中...
+                </div>
+              ) : reportResults.length === 0 ? (
+                <div className="text-center py-10 text-xs text-gray-400 border border-dashed border-gray-200 rounded-xl">
+                  {reportError ? '請修正上述提示後重新搜尋。' : '尚無符合報告，可縮短關鍵字或改用股票代號再試（留空搜尋可瀏覽最新報告）。'}
+                </div>
+              ) : reportResults.map((rep) => {
+                const checked = reportSelectedIds.includes(rep.id);
+                const typeLbl = rep.type === 'report' ? '研究報告' : (rep.type === 'ir' ? 'IR Call' : 'Call Memo');
+                return (
+                  <label
+                    key={rep.id}
+                    className={`block p-3 rounded-xl border cursor-pointer transition-colors ${checked ? 'border-indigo-500 bg-indigo-50/70' : 'border-gray-200 bg-white hover:bg-gray-50'}`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSelectReport(rep.id)}
+                        className="mt-1 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-white font-bold">{typeLbl}</span>
+                          {rep.date && <span className="text-gray-500 font-bold">{rep.date}</span>}
+                          {rep.org && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">{rep.org}</span>}
+                          {rep.sub_industry && <span className="text-gray-500">{rep.sub_industry}</span>}
+                        </div>
+                        <div className="text-xs font-bold text-[#0F172A] leading-snug">{rep.title}</div>
+                        {rep.summary && <div className="text-[11px] text-gray-600 line-clamp-2 leading-relaxed">{rep.summary}</div>}
+                        {rep.url && (
+                          <a
+                            href={rep.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-0.5 text-[10px] text-indigo-600 hover:underline font-bold"
+                          >
+                            預覽原檔 <ExternalLink size={10} />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="border-t border-gray-200 pt-2.5 space-y-2 shrink-0">
+              <label className="flex items-center gap-1.5 text-[11px] font-bold text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={reportAppendSummary}
+                  onChange={(e) => setReportAppendSummary(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded text-indigo-600"
+                />
+                同時將報告重點摘要附加到「📌 研究重點」欄位
+              </label>
+              <div className="text-[10px] text-gray-400">
+                🔒 匯入的報告僅附於本行程表，絕不會自動發布至研究助理「近期行程」。
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReportModal(null)}
+                  className="flex-1 py-2 rounded-xl border border-gray-300 text-xs font-bold text-gray-600 hover:bg-gray-100"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  disabled={!reportSelectedIds.length}
+                  onClick={applyImportedReports}
+                  className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-40"
+                >
+                  匯入已勾選（{reportSelectedIds.length} 篇）
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 選擇性發布單一參訪站至「近期行程」確認視窗 */}
+      {calSyncPrompt && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overscroll-contain no-print"
+          onClick={(e) => { if (e.target === e.currentTarget) setCalSyncPrompt(null); }}
+        >
+          <div
+            className="tour-modal-surface bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-gray-200 space-y-3 font-mono"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center border-b border-gray-200 pb-2">
+              <div className="text-sm font-black text-[#0F172A] flex items-center gap-1.5">
+                <Globe size={15} className="text-emerald-600" /> 放上研究助理「近期行程」？
+              </div>
+              <button type="button" onClick={() => setCalSyncPrompt(null)} className="text-gray-400 hover:text-gray-600 p-1 bg-gray-100 rounded-full">
+                <X size={15} />
+              </button>
+            </div>
+            <div className="text-xs text-gray-600 leading-relaxed">
+              只有您確認的這一站會同步至「近期行程」；同團其他站點維持<strong>私下行程</strong>。日後可隨時一鍵撤回。
+            </div>
+            <div className="bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-xs space-y-1">
+              <div className="font-bold text-[#0F172A]">{calSyncPrompt.ev?.title}</div>
+              <div className="text-[11px] text-gray-500">
+                {calSyncPrompt.ev?.time || '09:00'}{calSyncPrompt.ev?.endTime ? ` – ${calSyncPrompt.ev.endTime}` : ''}
+              </div>
+            </div>
+            <div>
+              <label className="text-[10px] font-bold text-gray-500 block mb-1">確認西元日期（YYYY-MM-DD）</label>
+              <input
+                type="date"
+                value={calSyncPrompt.dateIso}
+                onChange={(e) => setCalSyncPrompt((p) => ({ ...p, dateIso: e.target.value }))}
+                className="w-full text-xs border border-gray-300 rounded-lg px-3 py-2 bg-white text-[#0F172A] focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setCalSyncPrompt(null)}
+                className="flex-1 py-2 rounded-xl border border-gray-300 text-xs font-bold text-gray-600 hover:bg-gray-100"
+              >
+                維持私下
+              </button>
+              <button
+                type="button"
+                disabled={!!calSyncBusyKey}
+                onClick={confirmSyncStopToCalendar}
+                className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {calSyncBusyKey ? '同步中...' : '確認發布此站'}
+              </button>
+            </div>
           </div>
         </div>
       )}
