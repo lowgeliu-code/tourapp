@@ -581,3 +581,255 @@ html[data-theme="dark"] ::-webkit-scrollbar { width: 8px; height: 8px; }
 html[data-theme="dark"] ::-webkit-scrollbar-track { background: #101210; }
 html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #2F352F; border-radius: 4px; }
 html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background: #464E46; }
+
+/* ==========================================================================
+   Imported Research Report Topic Cards (Matches 近期報告議題 Accordion Style)
+   ========================================================================== */
+.tour-topic-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tour-topic-section-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tour-gold);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tour-topic-card {
+  border-radius: 8px;
+  border: 1px solid #D9D3C7;
+  background: #FBF9F4;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.tour-topic-card.is-open {
+  border-color: #A67229;
+  box-shadow: 0 4px 16px rgba(166, 114, 41, 0.12);
+}
+.tour-topic-hdr {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  color: #181A17;
+  transition: background-color 0.14s ease;
+}
+.tour-topic-hdr:hover {
+  background: rgba(166, 114, 41, 0.07);
+}
+.tour-topic-hdr-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+.tour-topic-date {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(166, 114, 41, 0.48);
+  background: rgba(166, 114, 41, 0.11);
+  color: #8E5F1F;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tour-topic-org {
+  font-size: 12px;
+  font-weight: 800;
+  color: #3A3224;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tour-topic-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #181A17;
+  line-height: 1.4;
+  min-width: 0;
+}
+.tour-topic-hdr-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: #8E5F1F;
+}
+.tour-topic-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid rgba(180, 72, 83, 0.35);
+  background: rgba(180, 72, 83, 0.08);
+  color: #B44853;
+  cursor: pointer;
+}
+.tour-topic-remove:hover {
+  background: rgba(180, 72, 83, 0.18);
+}
+.tour-topic-body {
+  border-top: 1px solid rgba(166, 114, 41, 0.25);
+  background: #FFFFFF;
+  padding: 11px 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tour-topic-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tour-topic-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tour-topic-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #EFEAE0;
+  color: #5C4626;
+  border: 1px solid #DFD5C3;
+}
+.tour-topic-sub-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #F4F2EE;
+  color: #5F665D;
+  border: 1px solid #E2DDD3;
+}
+.tour-topic-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tour-topic-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 5px;
+  border: 1px solid #D3CCBF;
+  background: #F6F3EC;
+  color: #2B2E29;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.tour-topic-act-btn:hover {
+  background: #EBE5D9;
+  border-color: #A67229;
+}
+.tour-topic-summary {
+  border-radius: 6px;
+  border: 1px solid #EAE5DB;
+  background: #FAF8F3;
+  padding: 11px 13px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-size: 12.5px;
+  line-height: 1.72;
+  color: #232722;
+  white-space: pre-line;
+  word-break: break-word;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+/* Dark Obsidian + Champagne Gold variant (matches Screenshot 2 verbatim) */
+html[data-theme="dark"] .tour-topic-card {
+  border-color: #2E342D;
+  background: #171A16;
+}
+html[data-theme="dark"] .tour-topic-card.is-open {
+  border-color: rgba(201, 151, 82, 0.72);
+  background: #191C17;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.40);
+}
+html[data-theme="dark"] .tour-topic-hdr {
+  color: #EFF1EC;
+}
+html[data-theme="dark"] .tour-topic-hdr:hover {
+  background: rgba(201, 151, 82, 0.09);
+}
+html[data-theme="dark"] .tour-topic-date {
+  border-color: rgba(201, 151, 82, 0.50);
+  background: rgba(201, 151, 82, 0.14);
+  color: #E2B872;
+}
+html[data-theme="dark"] .tour-topic-org {
+  color: #E7E9E3;
+}
+html[data-theme="dark"] .tour-topic-title {
+  color: #F1F3EE;
+}
+html[data-theme="dark"] .tour-topic-hdr-right {
+  color: #D8AC63;
+}
+html[data-theme="dark"] .tour-topic-remove {
+  border-color: rgba(224, 122, 132, 0.42);
+  background: rgba(224, 122, 132, 0.12);
+  color: #F08B95;
+}
+html[data-theme="dark"] .tour-topic-remove:hover {
+  background: rgba(224, 122, 132, 0.24);
+}
+html[data-theme="dark"] .tour-topic-body {
+  border-top-color: rgba(201, 151, 82, 0.26);
+  background: #121512;
+}
+html[data-theme="dark"] .tour-topic-type-pill {
+  background: rgba(201, 151, 82, 0.14);
+  color: #E2B872;
+  border-color: rgba(201, 151, 82, 0.34);
+}
+html[data-theme="dark"] .tour-topic-sub-pill {
+  background: #1B201B;
+  color: #AEB5AA;
+  border-color: #2B312B;
+}
+html[data-theme="dark"] .tour-topic-act-btn {
+  border-color: #343B34;
+  background: #1E231E;
+  color: #E7EAE4;
+}
+html[data-theme="dark"] .tour-topic-act-btn:hover {
+  background: #282F28;
+  border-color: rgba(201, 151, 82, 0.58);
+}
+html[data-theme="dark"] .tour-topic-summary {
+  border-color: #262C26;
+  background: #0E110E;
+  color: #E3E7E0;
+}

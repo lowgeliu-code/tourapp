@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Calendar, CheckSquare, Info, MapPin, User,
   ExternalLink, Settings, Edit3, Save,
-  Plane, Coffee, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone, Sun, Moon, Download, Search, BookOpen, Globe, Lock, HelpCircle, Car, RotateCcw, KeyRound, CheckCircle2, AlertTriangle, Navigation, Wrench
+  Plane, Coffee, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone, Sun, Moon, Download, Search, BookOpen, Globe, Lock, HelpCircle, Car, RotateCcw, KeyRound, CheckCircle2, AlertTriangle, Navigation, Wrench, ChevronUp, ChevronDown
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -225,7 +225,8 @@ export default function App() {
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState('');
   const [reportSelectedIds, setReportSelectedIds] = useState([]);
-  const [reportAppendSummary, setReportAppendSummary] = useState(true);
+  const [reportAppendSummary, setReportAppendSummary] = useState(false);
+  const [expandedReportCards, setExpandedReportCards] = useState({});
   const [showTokenSettings, setShowTokenSettings] = useState(false);
   const [calSyncBusyKey, setCalSyncBusyKey] = useState('');
   const [calSyncPrompt, setCalSyncPrompt] = useState(null); // { day, idx, ev, dateIso }
@@ -332,25 +333,33 @@ export default function App() {
     setEditData((prev) => {
       const events = [...(prev?.itinerary?.[day]?.events || [])];
       const curEv = { ...(events[idx] || {}) };
-      const curAtts = Array.isArray(curEv.attachments)
-        ? curEv.attachments.filter((a) => a && (a.name || a.url))
-        : [];
-      const existingUrls = new Set(curAtts.map((a) => String(a.url || '').trim()));
+      const curReports = Array.isArray(curEv.importedReports) ? [...curEv.importedReports] : [];
+      const seenKeys = new Set(curReports.map((r) => String(r?.id || r?.url || r?.title || '').trim()));
       const addedNotes = [];
       picked.forEach((rep) => {
-        const safeUrl = /^https?:\/\//i.test(String(rep.url || '').trim()) ? String(rep.url).trim() : '';
-        const dispName = `[${rep.org || rep.date || '研究報告'}] ${rep.title}`.slice(0, 60);
-        if (safeUrl && !existingUrls.has(safeUrl)) {
-          curAtts.push({ name: dispName, url: safeUrl });
-          existingUrls.add(safeUrl);
-        }
+        const safeUrl = isSafeHttpUrl(rep.url) ? String(rep.url).trim() : '';
+        const key = String(rep.id || safeUrl || rep.title || '').trim();
+        if (!key || seenKeys.has(key)) return;
+        seenKeys.add(key);
+        curReports.push({
+          id: String(rep.id || `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+          type: String(rep.type || 'report'),
+          date: String(rep.date || ''),
+          org: String(rep.org || ''),
+          industry: String(rep.industry || ''),
+          sub_industry: String(rep.sub_industry || ''),
+          title: String(rep.title || '(無標題報告)'),
+          summary: String(rep.summary || '').trim().slice(0, 420),
+          full_summary: String(rep.full_summary || rep.summary || '').trim().slice(0, 3000),
+          url: safeUrl,
+        });
         if (reportAppendSummary && (rep.summary || rep.full_summary)) {
           const dtTag = rep.date ? `(${rep.date}) ` : '';
           const orgTag = rep.org ? `【${rep.org}】` : '';
           addedNotes.push(`• ${dtTag}${orgTag}${rep.title}\n  ${String(rep.summary || rep.full_summary).trim().slice(0, 320)}`);
         }
       });
-      curEv.attachments = curAtts.length > 0 ? curAtts : [{ name: '', url: '' }];
+      curEv.importedReports = curReports;
       if (addedNotes.length > 0) {
         curEv.showResearch = true;
         const prevRp = String(curEv.researchPoint || '').trim();
@@ -363,7 +372,113 @@ export default function App() {
       };
     });
     setReportModal(null);
-    showToast(`已匯入 ${picked.length} 篇報告至本參訪站，請記得儲存同步`, 'success');
+    showToast(`已匯入 ${picked.length} 篇話題報告卡至本參訪站，記得儲存同步`, 'success');
+  };
+
+  const removeImportedReport = (day, eventIndex, repId) => {
+    setEditData((prev) => {
+      const events = [...(prev?.itinerary?.[day]?.events || [])];
+      const curEv = { ...(events[eventIndex] || {}) };
+      curEv.importedReports = (Array.isArray(curEv.importedReports) ? curEv.importedReports : []).filter(
+        (r) => String(r?.id || '') !== String(repId || '')
+      );
+      events[eventIndex] = curEv;
+      return {
+        ...prev,
+        itinerary: { ...prev.itinerary, [day]: { ...prev.itinerary[day], events } },
+      };
+    });
+  };
+
+  const toggleImportedReportCard = (cardKey) => {
+    setExpandedReportCards((prev) => ({ ...prev, [cardKey]: !prev[cardKey] }));
+  };
+
+  const copyReportExcerpt = async (rep) => {
+    const hdr = [rep.date, rep.org, rep.title ? `《${rep.title}》` : ''].filter(Boolean).join(' ');
+    const body = String(rep.full_summary || rep.summary || '').trim();
+    const link = isSafeHttpUrl(rep.url) ? `\n\n原始報告：${rep.url}` : '';
+    const txt = `${hdr}\n\n${body}${link}`.trim();
+    try {
+      await navigator.clipboard.writeText(txt);
+      showToast('已複製報告摘錄', 'success');
+    } catch {
+      window.prompt('請複製以下摘錄：', txt);
+    }
+  };
+
+  const renderImportedReportCards = (ev, dayNum, evIdx, editable) => {
+    const list = Array.isArray(ev?.importedReports) ? ev.importedReports.filter((r) => r && r.title) : [];
+    if (!list.length) return null;
+    return (
+      <div className={`tour-topic-stack ${editable ? 'mt-2' : 'mt-3 pt-2.5 border-t border-[#F1F5F9]'}`}>
+        <div className="tour-topic-section-label">
+          <BookOpen size={11} /> 相關研究報告（{list.length} 篇）
+        </div>
+        {list.map((rep, rIdx) => {
+          const repKey = String(rep.id || rIdx);
+          const cardKey = `${dayNum}_${evIdx}_${repKey}`;
+          const isOpen = !!expandedReportCards[cardKey];
+          const typeLbl = rep.type === 'ir' ? 'IR Call' : (rep.type === 'memo' ? 'Call Memo' : '研究報告');
+          const excerptText = String(rep.full_summary || rep.summary || '（無摘錄文字，請點擊「原始報告」檢視原檔）').trim();
+          return (
+            <div key={repKey} className={`tour-topic-card ${isOpen ? 'is-open' : ''}`}>
+              <div className="tour-topic-hdr" role="button" tabIndex={0} aria-expanded={isOpen} onClick={() => toggleImportedReportCard(cardKey)} onKeyDown={(ke) => { if (ke.key === 'Enter' || ke.key === ' ') { ke.preventDefault(); toggleImportedReportCard(cardKey); } }}>
+                <div className="tour-topic-hdr-left">
+                  {rep.date && <span className="tour-topic-date">{rep.date}</span>}
+                  {rep.org && <span className="tour-topic-org">{rep.org}</span>}
+                  <span className="tour-topic-title">《{rep.title}》</span>
+                </div>
+                <div className="tour-topic-hdr-right">
+                  {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  {editable && (
+                    <button
+                      type="button"
+                      aria-label={`移除報告 ${rep.title}`}
+                      title="移除此篇報告"
+                      className="tour-topic-remove"
+                      onClick={(e) => { e.stopPropagation(); removeImportedReport(dayNum, evIdx, rep.id); }}
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              </div>
+              {isOpen && (
+                <div className="tour-topic-body">
+                  <div className="tour-topic-toolbar">
+                    <div className="tour-topic-badges">
+                      <span className="tour-topic-type-pill">
+                        <FileText size={11} /> {typeLbl}
+                      </span>
+                      {rep.sub_industry && <span className="tour-topic-sub-pill">{rep.sub_industry}</span>}
+                    </div>
+                    <div className="tour-topic-actions">
+                      {isSafeHttpUrl(rep.url) && (
+                        <button
+                          type="button"
+                          className="tour-topic-act-btn"
+                          onClick={() => setModalContent({ eventTitle: ev?.title || '參訪行程', title: rep.title || '原始報告', webUrl: rep.url })}
+                        >
+                          <FileText size={11} /> 原始報告
+                        </button>
+                      )}
+                      <button type="button" className="tour-topic-act-btn" onClick={() => copyReportExcerpt(rep)}>
+                        <Copy size={11} /> 複製摘錄
+                      </button>
+                      <button type="button" aria-label="收合報告" className="tour-topic-act-btn" onClick={() => toggleImportedReportCard(cardKey)}>
+                        <X size={11} />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="tour-topic-summary">{excerptText}</div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
   };
 
   const openCalendarSyncPrompt = (day, idx, ev) => {
@@ -1148,7 +1263,12 @@ export default function App() {
       setIsAdmin(false);
       showToast(`「${currentTourId}」已成功同步至全體終端`, 'success');
     } catch (err) {
-      showToast(`更新失敗：${err?.message || '請檢查網路連線'}`, 'error');
+      const msg = String(err?.message || '');
+      if (err?.code === 'permission-denied' || /insufficient permissions/i.test(msg)) {
+        showToast('儲存失敗：Firebase 權限已到期或被拒絕，請更新 tourapp-d7926 的 Firestore 規則', 'error');
+      } else {
+        showToast(`更新失敗：${msg || '請檢查網路連線'}`, 'error');
+      }
     }
   };
 
@@ -2042,6 +2162,7 @@ export default function App() {
                                         </button>
                                       )}
                                     </div>
+                                    {renderImportedReportCards(ev, effectiveSelectedDay, idx, true)}
                                   </div>
 
                                   {/* 路線圖 / 照片 */}
@@ -2214,6 +2335,7 @@ export default function App() {
                                   </button>
                                 )}
                               </div>
+                              {renderImportedReportCards(ev, effectiveSelectedDay, idx, false)}
                             </>
                           )}
                         </div>
@@ -2949,7 +3071,7 @@ export default function App() {
                   onChange={(e) => setReportAppendSummary(e.target.checked)}
                   className="w-3.5 h-3.5 rounded text-indigo-600"
                 />
-                同時將報告重點摘要附加到「研究重點」欄位
+                額外將簡短摘要也寫入「研究重點」文字欄（選填，預設以可展開報告話題卡呈現）
               </label>
               <div className="text-[10px] text-gray-400 flex items-center gap-1">
                 <Lock size={10} className="shrink-0" /> 匯入的報告僅附於本行程表，絕不會自動發布至研究助理「近期行程」。
