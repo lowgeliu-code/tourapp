@@ -154,6 +154,34 @@ export default function App() {
   // 電腦版可一鍵切換預覽手機寬度（預設為電腦寬版）
   const [forceMobileView, setForceMobileView] = useState(false);
   const d = (desktopClasses) => (forceMobileView ? '' : desktopClasses);
+  const topBarRef = useRef(null);
+  const dayStripRef = useRef(null);
+
+  useEffect(() => {
+    const el = topBarRef.current;
+    if (!el) return;
+    const syncHeight = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height || 50);
+      document.documentElement.style.setProperty('--tour-topbar-h', `${h}px`);
+    };
+    syncHeight();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(syncHeight);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', syncHeight);
+    return () => window.removeEventListener('resize', syncHeight);
+  }, []);
+
+  useEffect(() => {
+    const strip = dayStripRef.current;
+    if (!strip) return;
+    const activeBtn = strip.querySelector(`[data-day-pill="${selectedDay}"]`);
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    }
+  }, [selectedDay]);
 
   // 個人化深淺色模式與字體大小（各自保留於本機瀏覽器 localStorage）
   const [themeMode, setThemeMode] = useState(() => {
@@ -2055,80 +2083,120 @@ export default function App() {
                   {isAdmin ? (
                     <>
                       <Wrench size={12} className="shrink-0 text-[#2563EB] mt-0.5" />
-                      <span className={d('lg:hidden')}>管理模式：點選日期與欄位編輯，完成後按下方儲存。</span>
+                      <span className={d('lg:hidden')}>管理模式：點上方日期切換，點下方卡片即可編輯時間與內容。</span>
                       {!forceMobileView && <span className="hidden lg:inline">管理員模式：電腦版已展開為雙欄表單，可直接編輯各欄位並調整順序。</span>}
                     </>
                   ) : "點擊日期檢視當日詳細參訪與會議安排。"}
                 </p>
 
-                {/* 手機版（或手機預覽）水平日期列 */}
-                <div className={`${d('lg:hidden')} sticky top-14 z-40 bg-[#F8FAFC] border-2 border-[#CBD5E1] rounded-lg px-2 pt-3 pb-1.5 flex items-center mb-4 shadow-xl gap-1.5 overflow-x-auto max-w-full scrollbar-none`}>
+                {/* 手機版（或手機預覽）水平日期列：固定緊貼精簡頂部列下方，點一下輕鬆切換天數 */}
+                <div
+                  ref={dayStripRef}
+                  className={`${d('lg:hidden')} tour-mobile-day-strip sticky z-40 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-2 py-2 flex items-center mb-3 shadow-lg gap-1.5 overflow-x-auto max-w-full scrollbar-none`}
+                >
                   {sortedDayKeys.map((dayNum) => {
                     const dayInfo = displayData?.itinerary?.[dayNum] || {};
+                    const isSel = effectiveSelectedDay === dayNum;
+                    const evCount = (dayInfo?.events || []).length;
                     return (
-                      <div key={dayNum} className="relative group shrink-0">
-                        <button 
-                          onClick={() => setSelectedDay(dayNum)} 
-                          className={`flex flex-col items-center py-1 px-2 rounded transition-all font-mono focus:outline-none focus:ring-0 shrink-0 ${
-                            effectiveSelectedDay === dayNum ? 'bg-[#1E293B] text-white shadow' : 'text-[#475569] hover:text-[#0F172A] bg-white border border-gray-200'
-                          }`}
-                        >
-                          <span className="text-[8px] opacity-80 leading-tight mb-0.5">D-{dayNum}</span>
-                          {isAdmin ? (
-                            <div className="flex flex-col items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-                              <input className="block w-11 text-center text-[10px] font-black bg-white border rounded px-0.5 py-0.5 text-[#1E293B] focus:outline-none" value={dayInfo.date || ""} onChange={(e) => {
-                                const newItin = {...editData.itinerary};
-                                newItin[dayNum] = { ...newItin[dayNum], date: e.target.value };
-                                setEditData({...editData, itinerary: newItin});
-                              }} />
-                              <input className="block w-11 text-center text-[9px] bg-white border rounded px-0.5 py-0.5 text-gray-500 focus:outline-none" value={dayInfo.weekday || ""} onChange={(e) => {
-                                const newItin = {...editData.itinerary};
-                                newItin[dayNum] = { ...newItin[dayNum], weekday: e.target.value };
-                                setEditData({...editData, itinerary: newItin});
-                              }} />
-                            </div>
-                          ) : (
-                            <>
-                              <span className="text-[11px] font-black">{dayInfo?.date}</span>
-                              <span className="text-[8px] opacity-70">{dayInfo?.weekday}</span>
-                            </>
+                      <button
+                        key={dayNum}
+                        type="button"
+                        data-day-pill={dayNum}
+                        onClick={() => setSelectedDay(dayNum)}
+                        className={`flex flex-col items-center justify-center min-w-[60px] py-1.5 px-2.5 rounded-md transition-all font-mono focus:outline-none shrink-0 border ${
+                          isSel
+                            ? 'bg-[#1E293B] text-white border-[#1E293B] shadow-sm'
+                            : 'text-[#475569] hover:text-[#0F172A] bg-white border-gray-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1 leading-none mb-1">
+                          <span className="text-[9px] font-bold opacity-85">D{dayNum}</span>
+                          {evCount > 0 && (
+                            <span className={`text-[8px] px-1 rounded-sm ${isSel ? 'bg-white/20 text-white' : 'bg-gray-200/80 text-gray-600'}`}>
+                              {evCount}
+                            </span>
                           )}
-                        </button>
-                        {isAdmin && dayNum !== 1 && (
-                          <button onClick={() => removeDay(dayNum)} aria-label={`刪除 DAY ${dayNum}`} className="absolute -top-2 -right-1.5 bg-red-600 text-white rounded-full p-1 opacity-95 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity shadow">
-                            <Trash2 size={9} />
-                          </button>
-                        )}
-                      </div>
+                        </div>
+                        <span className="text-[11px] font-black leading-tight">{dayInfo?.date || `第${dayNum}天`}</span>
+                        <span className="text-[9px] opacity-75 leading-tight mt-0.5">{dayInfo?.weekday || '—'}</span>
+                      </button>
                     );
                   })}
 
                   {isAdmin && (
-                    <button onClick={addDay} className="flex flex-col items-center justify-center py-2 px-2.5 rounded text-[#334155] bg-white hover:bg-gray-50 border border-dashed border-[#2563EB] shrink-0 font-mono shadow-sm">
+                    <button
+                      type="button"
+                      onClick={addDay}
+                      className="flex flex-col items-center justify-center min-w-[54px] py-2 px-2 rounded-md text-[#2563EB] bg-white hover:bg-blue-50 border border-dashed border-[#2563EB] shrink-0 font-mono shadow-sm"
+                    >
                       <PlusCircle size={14} />
-                      <span className="text-[8px] font-bold mt-0.5">+ 天數</span>
+                      <span className="text-[9px] font-bold mt-0.5">新增天</span>
                     </button>
                   )}
                 </div>
 
-                {/* 當日主題標題列 */}
-                <div className={`tour-day-header text-center ${d('lg:text-left lg:flex lg:items-center lg:gap-3 lg:bg-white lg:border lg:border-[#CBD5E1] lg:rounded-lg lg:px-4 lg:py-3')} border-b border-[#CBD5E1] pb-4 mb-5`}>
-                  <span className="bg-[#1E293B] text-white font-mono text-[10px] font-bold px-2.5 py-1 rounded mb-1.5 lg:mb-0 inline-block tracking-wider shrink-0">
-                    DAY {effectiveSelectedDay} · {currentDay?.date} ({currentDay?.weekday})
-                  </span>
+                {/* 當日主題標題列（全裝置統一卡片樣式，管理模式直接編輯日期 / 星期 / 主題 / 刪除當天） */}
+                <div className="tour-day-header bg-white border border-[#CBD5E1] rounded-lg px-3.5 py-3 mb-4 shadow-sm font-mono">
                   {isAdmin ? (
-                    <input
-                      className={`w-3/4 ${d('lg:w-full lg:text-left')} mx-auto text-center text-base font-bold text-[#0F172A] border-b border-dashed border-gray-400 bg-transparent focus:outline-none focus:border-[#2563EB] block font-mono`}
-                      value={currentDay?.title || ""}
-                      onChange={(e) => {
-                        const newItin = {...editData.itinerary};
-                        newItin[effectiveSelectedDay] = { ...newItin[effectiveSelectedDay], title: e.target.value };
-                        setEditData({...editData, itinerary: newItin});
-                      }}
-                      placeholder="輸入當日行程主題"
-                    />
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          <span className="bg-[#1E293B] text-white text-[10px] font-bold px-2 py-1 rounded tracking-wider shrink-0">
+                            DAY {effectiveSelectedDay}
+                          </span>
+                          <input
+                            aria-label="當日日期"
+                            className="w-16 text-center text-xs font-bold bg-[#F8FAFC] border border-gray-300 rounded px-1.5 py-1 text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+                            value={currentDay?.date || ""}
+                            onChange={(e) => {
+                              const newItin = { ...editData.itinerary };
+                              newItin[effectiveSelectedDay] = { ...newItin[effectiveSelectedDay], date: e.target.value };
+                              setEditData({ ...editData, itinerary: newItin });
+                            }}
+                            placeholder="9/14"
+                          />
+                          <input
+                            aria-label="當日星期"
+                            className="w-14 text-center text-xs bg-[#F8FAFC] border border-gray-300 rounded px-1.5 py-1 text-gray-600 focus:outline-none focus:border-[#2563EB]"
+                            value={currentDay?.weekday || ""}
+                            onChange={(e) => {
+                              const newItin = { ...editData.itinerary };
+                              newItin[effectiveSelectedDay] = { ...newItin[effectiveSelectedDay], weekday: e.target.value };
+                              setEditData({ ...editData, itinerary: newItin });
+                            }}
+                            placeholder="週一"
+                          />
+                        </div>
+                        {effectiveSelectedDay !== 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeDay(effectiveSelectedDay)}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 px-2 py-1 rounded shrink-0"
+                          >
+                            <Trash2 size={11} /> 刪除當天
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        aria-label="當日行程主題"
+                        className="tour-day-title-input w-full text-base font-bold text-[#0F172A] py-1 focus:outline-none font-mono"
+                        value={currentDay?.title || ""}
+                        onChange={(e) => {
+                          const newItin = { ...editData.itinerary };
+                          newItin[effectiveSelectedDay] = { ...newItin[effectiveSelectedDay], title: e.target.value };
+                          setEditData({ ...editData, itinerary: newItin });
+                        }}
+                        placeholder="輸入當日行程主題（如：企業參訪）"
+                      />
+                    </div>
                   ) : (
-                    <h3 className="text-base font-bold text-[#0F172A] font-mono">{currentDay?.title}</h3>
+                    <div className={`text-center ${d('lg:text-left lg:flex lg:items-center lg:gap-3')}`}>
+                      <span className="bg-[#1E293B] text-white text-[10px] font-bold px-2.5 py-1 rounded mb-1.5 lg:mb-0 inline-block tracking-wider shrink-0">
+                        DAY {effectiveSelectedDay} · {currentDay?.date} ({currentDay?.weekday})
+                      </span>
+                      <h3 className="text-base font-bold text-[#0F172A] font-mono">{currentDay?.title}</h3>
+                    </div>
                   )}
                 </div>
 
@@ -2136,13 +2204,13 @@ export default function App() {
                 <div className="relative">
                   {currentDay?.events && currentDay.events.length > 0 ? currentDay.events.map((ev, idx) => {
                     return (
-                      <div key={idx} className="flex mb-5 relative group font-mono">
+                      <div key={idx} className="flex mb-4 lg:mb-5 relative group font-mono">
                         {idx !== currentDay.events.length - 1 && (
-                          <div className={`absolute left-[66px] ${d('lg:left-[88px]')} top-6 bottom-[-24px] w-[2px] bg-[#CBD5E1] z-0`}></div>
+                          <div className={`${isAdmin ? (forceMobileView ? 'hidden' : 'hidden lg:block') : 'block'} absolute left-[66px] ${d('lg:left-[88px]')} top-6 bottom-[-24px] w-[2px] bg-[#CBD5E1] z-0`}></div>
                         )}
                         
-                        {/* 時間欄 */}
-                        <div className={`w-14 ${d('lg:w-20')} shrink-0 text-right pr-2.5 pt-3`}>
+                        {/* 時間欄（手機管理模式改為卡片內全寬時間列，避免 10:00 被裁切並釋放卡片寬度） */}
+                        <div className={`${isAdmin ? (forceMobileView ? 'hidden' : 'hidden lg:block') : 'block'} w-14 ${d('lg:w-20')} shrink-0 text-right pr-2.5 pt-3`}>
                           {isAdmin ? (
                             <div className="space-y-1">
                               <input className="w-full text-right text-xs font-black text-[#0F172A] border border-gray-300 rounded px-1.5 py-0.5 bg-white" value={ev?.time || ""} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'time', e.target.value)} placeholder="09:00" />
@@ -2157,14 +2225,14 @@ export default function App() {
                         </div>
                         
                         {/* 時間節點 */}
-                        <div className="w-4 flex justify-center pt-3.5 relative z-10 shrink-0">
+                        <div className={`${isAdmin ? (forceMobileView ? 'hidden' : 'hidden lg:flex') : 'flex'} w-4 justify-center pt-3.5 relative z-10 shrink-0`}>
                           <div className="w-2.5 h-2.5 rounded-full border-2 border-[#2563EB] bg-white"></div>
                         </div>
                         
                         {/* 活動卡片主體 */}
-                        <div className={`flex-1 min-w-0 ml-2.5 bg-white border ${isAdmin ? 'border-[#2563EB] shadow-md' : `border-[#CBD5E1] shadow-sm tour-ev-card ${getEventAccentClass(ev)}`} rounded-lg p-3.5 ${d('lg:p-4')} relative`}>
+                        <div className={`flex-1 min-w-0 ${isAdmin ? (forceMobileView ? 'ml-0' : 'ml-0 lg:ml-2.5') : 'ml-2.5'} bg-white border ${isAdmin ? 'border-[#2563EB] shadow-md' : `border-[#CBD5E1] shadow-sm tour-ev-card ${getEventAccentClass(ev)}`} rounded-lg p-3.5 ${d('lg:p-4')} relative`}>
                           {isAdmin ? (
-                            /* ===== 管理員編輯模式：頂部工具列 + 電腦版左右雙欄 ===== */
+                            /* ===== 管理員編輯模式：頂部工具列 + 手機內建時間列 + 電腦版左右雙欄 ===== */
                             <div className="space-y-3">
                               <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-200">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -2214,6 +2282,26 @@ export default function App() {
                                     <Trash2 size={13} />
                                   </button>
                                 </div>
+                              </div>
+
+                              {/* 手機管理模式專用：全寬時間輸入列（避免時間被裁切） */}
+                              <div className={`${d('lg:hidden')} flex items-center gap-2 bg-[#F8FAFC] border border-gray-200 rounded-md px-2.5 py-2`}>
+                                <span className="text-[10px] font-bold text-gray-500 shrink-0">時間</span>
+                                <input
+                                  aria-label="開始時間"
+                                  className="w-20 text-center text-xs font-black text-[#0F172A] border border-gray-300 rounded px-2 py-1 bg-white focus:outline-none focus:border-[#2563EB]"
+                                  value={ev?.time || ""}
+                                  onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'time', e.target.value)}
+                                  placeholder="09:00"
+                                />
+                                <span className="text-xs text-gray-400 shrink-0">—</span>
+                                <input
+                                  aria-label="結束時間"
+                                  className="w-24 text-center text-xs text-gray-600 border border-gray-300 rounded px-2 py-1 bg-white focus:outline-none focus:border-[#2563EB]"
+                                  value={ev?.endTime || ""}
+                                  onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'endTime', e.target.value)}
+                                  placeholder="結束(選填)"
+                                />
                               </div>
 
                               <div className={`grid grid-cols-1 ${d('lg:grid-cols-12 lg:gap-5')} gap-3`}>
@@ -2718,8 +2806,8 @@ export default function App() {
       {/* 網頁主容器（手機版維持 max-w-md；電腦版自動擴展至 max-w-7xl 寬版工作台） */}
       <div className={`app-main-view max-w-md ${d('lg:max-w-7xl')} mx-auto bg-[#F8FAFC] min-h-screen ${isAdmin ? 'pb-28' : 'pb-24'} ${d('lg:pb-10')} font-sans shadow-2xl relative border-x border-[#CBD5E1] transition-all duration-200`}>
         
-        {/* 頂部導覽列 */}
-        <div className="bg-white border-b border-[#CBD5E1] shadow-sm sticky top-0 z-50 px-3 lg:px-6 py-2.5">
+        {/* 頂部導覽列（手機僅固定精簡品牌列，釋放可視編輯空間；管理員工具列於手機隨頁面捲動） */}
+        <div ref={topBarRef} className="bg-white border-b border-[#CBD5E1] shadow-sm sticky top-0 z-50 px-3 lg:px-6 py-2.5">
           <div className="flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 lg:gap-3">
             {/* 左側：品牌名稱 */}
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -2842,10 +2930,11 @@ export default function App() {
               </button>
             </div>
           </div>
+        </div>
 
-          {/* 管理員工具列（手機自動整齊換行；電腦版排成單一水平列） */}
-          {isAdmin && (
-            <div className={`mt-2 pt-2 border-t border-gray-100 font-mono text-[11px] flex flex-col ${d('lg:flex-row lg:items-center lg:justify-between')} gap-2`}>
+        {/* 管理員工具列（手機隨頁面捲動不遮擋日期列；電腦版固定緊貼頂部列下方） */}
+        {isAdmin && (
+          <div className={`tour-admin-toolbar ${d('lg:sticky lg:z-40')} bg-white border-b border-[#CBD5E1] shadow-sm px-3 lg:px-6 py-2 font-mono text-[11px] flex flex-col ${d('lg:flex-row lg:items-center lg:justify-between')} gap-2`}>
               <div className={`flex flex-wrap items-center gap-1.5 min-w-0 ${d('lg:flex-nowrap')}`}>
                 <div className={`flex items-center gap-1.5 w-full ${d('lg:w-auto')} min-w-0`}>
                   <span className="text-gray-500 font-bold shrink-0">行程切換:</span>
@@ -2926,9 +3015,8 @@ export default function App() {
                   僅匯出圖片 (PNG)
                 </label>
               </div>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
         
         {renderContent()}
 

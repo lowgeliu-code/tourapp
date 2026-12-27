@@ -396,11 +396,26 @@ html[data-theme="dark"] .app-main-view .lg\:border-gray-200 {
   border-color: #2A2F2A !important;
 }
 
-/* Day header bar polish in dark mode */
+/* Day header bar polish (both Light & Dark) */
+.tour-day-header {
+  border-left: 3px solid #A67229 !important;
+}
 html[data-theme="dark"] .tour-day-header {
   background-color: #181B18 !important;
   border-color: #2A2F2A !important;
   border-left: 3px solid #C99752 !important;
+}
+
+/* Sticky mobile day strip positioned directly below measured top brand bar */
+.tour-mobile-day-strip {
+  top: var(--tour-topbar-h, 50px);
+}
+
+/* Desktop sticky admin toolbar directly below measured top brand bar */
+@media (min-width: 1024px) {
+  .tour-admin-toolbar.lg\:sticky {
+    top: var(--tour-topbar-h, 52px);
+  }
 }
 
 /* Hero / Dark accent cards refined with obsidian & champagne gold */
@@ -569,6 +584,31 @@ html[data-theme="dark"] .app-main-view textarea::placeholder,
 html[data-theme="dark"] .tour-modal-surface input::placeholder,
 html[data-theme="dark"] .tour-modal-surface textarea::placeholder {
   color: #737970 !important;
+}
+
+html[data-theme="dark"] .app-main-view input.tour-day-title-input {
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px dashed rgba(201, 151, 82, 0.52) !important;
+  border-radius: 0 !important;
+  color: #EFF1EC !important;
+}
+
+html[data-theme="dark"] .app-main-view input.tour-day-title-input:focus {
+  border-bottom: 1.5px solid #C99752 !important;
+  outline: none !important;
+}
+
+.app-main-view input.tour-day-title-input {
+  background-color: transparent;
+  border: none;
+  border-bottom: 1px dashed rgba(166, 114, 41, 0.5);
+  border-radius: 0;
+}
+
+.app-main-view input.tour-day-title-input:focus {
+  border-bottom: 1.5px solid #A67229;
+  outline: none;
 }
 
 html[data-theme="dark"] .app-main-view input:focus,
