@@ -114,9 +114,28 @@ export default function App() {
   const [availableTours, setAvailableTours] = useState(['default']);
   const [copied, setCopied] = useState(false);
 
+  const [initialPanelAuth] = useState(() => {
+    try {
+      const rawHash = String(window.location.hash || '').replace(/^#/, '');
+      if (rawHash) {
+        const hp = new URLSearchParams(rawHash);
+        const rt = String(hp.get('rt') || '').trim();
+        if (rt && /^[A-Za-z0-9._-]{16,200}$/.test(rt)) {
+          localStorage.setItem('tourapp_research_token', rt);
+          hp.delete('rt');
+          const rest = hp.toString();
+          window.history.replaceState(null, '', window.location.pathname + window.location.search + (rest ? `#${rest}` : ''));
+          return { token: rt, fromPanel: true };
+        }
+      }
+      return { token: localStorage.getItem('tourapp_research_token') || '', fromPanel: false };
+    } catch {
+      return { token: '', fromPanel: false };
+    }
+  });
   const [activeTab, setActiveTab] = useState('itinerary');
-  const [isAdmin, setIsAdmin] = useState(false);
-  const isAdminRef = useRef(false);
+  const [isAdmin, setIsAdmin] = useState(() => Boolean(initialPanelAuth.fromPanel));
+  const isAdminRef = useRef(isAdmin);
   useEffect(() => {
     isAdminRef.current = isAdmin;
   }, [isAdmin]);
@@ -125,6 +144,11 @@ export default function App() {
   useEffect(() => { selectedDayRef.current = selectedDay; }, [selectedDay]);
   const [appData, setAppData] = useState(defaultData);
   const [editData, setEditData] = useState(defaultData);
+  const appDataRef = useRef(defaultData);
+  const editDataRef = useRef(defaultData);
+  const tourHydratedRef = useRef(false);
+  useEffect(() => { appDataRef.current = appData; }, [appData]);
+  useEffect(() => { editDataRef.current = editData; }, [editData]);
   const [uploadingIndex, setUploadingIndex] = useState(null);
 
   // 電腦版可一鍵切換預覽手機寬度（預設為電腦寬版）
@@ -200,25 +224,14 @@ export default function App() {
       return 'https://webex-ai-backend-us.onrender.com';
     }
   });
-  const [researchToken, setResearchToken] = useState(() => {
-    try {
-      const rawHash = String(window.location.hash || '').replace(/^#/, '');
-      if (rawHash) {
-        const hp = new URLSearchParams(rawHash);
-        const rt = String(hp.get('rt') || '').trim();
-        if (rt && /^[A-Za-z0-9._-]{16,200}$/.test(rt)) {
-          localStorage.setItem('tourapp_research_token', rt);
-          hp.delete('rt');
-          const rest = hp.toString();
-          window.history.replaceState(null, '', window.location.pathname + window.location.search + (rest ? `#${rest}` : ''));
-          return rt;
-        }
-      }
-      return localStorage.getItem('tourapp_research_token') || '';
-    } catch {
-      return '';
+  const [researchToken, setResearchToken] = useState(() => initialPanelAuth.token);
+  const bootPanelToastRef = useRef(false);
+  useEffect(() => {
+    if (initialPanelAuth.fromPanel && !bootPanelToastRef.current) {
+      bootPanelToastRef.current = true;
+      showToast('已透過法服控制台免密碼解鎖管理模式', 'success');
     }
-  });
+  }, [initialPanelAuth.fromPanel]);
   const [reportModal, setReportModal] = useState(null); // { day, idx, title }
   const [reportQuery, setReportQuery] = useState('');
   const [reportResults, setReportResults] = useState([]);
@@ -1105,12 +1118,19 @@ export default function App() {
       : defaultData.infoCards
   });
 
-  const applyLoadedTour = (tid, serverData) => {
+  const applyLoadedTour = (tid, serverData, forceSyncEdit = false) => {
     const mergedData = mergeLoadedTour(serverData);
+    const shouldSyncEdit = forceSyncEdit
+      || !isAdminRef.current
+      || !tourHydratedRef.current
+      || JSON.stringify(editDataRef.current) === JSON.stringify(appDataRef.current);
     setAppData(mergedData);
-    if (!isAdminRef.current) {
+    appDataRef.current = mergedData;
+    if (shouldSyncEdit) {
       setEditData(mergedData);
+      editDataRef.current = mergedData;
     }
+    tourHydratedRef.current = true;
     const availDays = Object.keys(mergedData?.itinerary || {}).map(Number).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b);
     if (availDays.length > 0 && !mergedData?.itinerary?.[selectedDayRef.current]) {
       setSelectedDay(availDays[0]);
@@ -1127,7 +1147,11 @@ export default function App() {
       const mergedSet = new Set(['default']);
       try {
         const res = await fetch(`${base}/api/tour/store/list`, { headers: { 'X-Panel-Token': tok } });
-        if (res.ok) {
+        if (res.status === 401) {
+          if (alive) {
+            showToast('法服控制台授權已失效（401），請從控制台重開「行程助理」免密碼連線', 'error');
+          }
+        } else if (res.ok) {
           const js = await res.json().catch(() => null);
           if (js && Array.isArray(js.list)) js.list.forEach((x) => { if (x) mergedSet.add(String(x)); });
         }
@@ -1147,13 +1171,14 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     const tid = currentTourId || 'default';
+    tourHydratedRef.current = false;
     // 先載入本機快取提供秒開體驗
     try {
       const cachedRaw = localStorage.getItem(`tourapp_cache_${tid}`);
       if (cachedRaw) {
         const parsed = JSON.parse(cachedRaw);
         if (parsed && parsed.itinerary) {
-          applyLoadedTour(tid, parsed);
+          applyLoadedTour(tid, parsed, true);
         }
       }
     } catch { /* ignore */ }
@@ -1907,13 +1932,13 @@ export default function App() {
                       <span className="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-bold truncate">{currentTourId}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <label className="text-[10px] text-gray-500 block mb-0.5">品牌名稱</label>
-                        <input className="w-full text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white font-bold focus:outline-none focus:border-[#2563EB]" value={editData?.brandName || ""} onChange={(e) => setEditData({...editData, brandName: e.target.value})} />
+                        <input className="w-full min-w-0 text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white font-bold focus:outline-none focus:border-[#2563EB]" value={editData?.brandName || ""} onChange={(e) => setEditData({...editData, brandName: e.target.value})} />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <label className="text-[10px] text-gray-500 block mb-0.5">展會日期</label>
-                        <input className="w-full text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#2563EB]" value={editData?.eventDate || ""} onChange={(e) => setEditData({...editData, eventDate: e.target.value})} />
+                        <input className="w-full min-w-0 text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#2563EB]" value={editData?.eventDate || ""} onChange={(e) => setEditData({...editData, eventDate: e.target.value})} />
                       </div>
                     </div>
                     <div>
@@ -2026,31 +2051,37 @@ export default function App() {
                   )}
                 </div>
 
-                <p className="text-[11px] text-gray-500 mb-4 font-mono inline-flex items-center gap-1.5">
-                  {isAdmin ? <><Wrench size={12} className="shrink-0 text-[#2563EB]" /> 管理員模式：電腦版已展開為雙欄表單，可直接編輯各欄位並調整順序。</> : "點擊日期檢視當日詳細參訪與會議安排。"}
+                <p className="text-[11px] text-gray-500 mb-3 font-mono flex items-start gap-1.5 leading-relaxed">
+                  {isAdmin ? (
+                    <>
+                      <Wrench size={12} className="shrink-0 text-[#2563EB] mt-0.5" />
+                      <span className={d('lg:hidden')}>管理模式：點選日期與欄位編輯，完成後按下方儲存。</span>
+                      {!forceMobileView && <span className="hidden lg:inline">管理員模式：電腦版已展開為雙欄表單，可直接編輯各欄位並調整順序。</span>}
+                    </>
+                  ) : "點擊日期檢視當日詳細參訪與會議安排。"}
                 </p>
 
                 {/* 手機版（或手機預覽）水平日期列 */}
-                <div className={`${d('lg:hidden')} sticky top-14 z-40 bg-[#F8FAFC] border-2 border-[#CBD5E1] rounded-lg p-1.5 flex items-center mb-4 shadow-xl gap-1 overflow-x-auto max-w-full scrollbar-none`}>
+                <div className={`${d('lg:hidden')} sticky top-14 z-40 bg-[#F8FAFC] border-2 border-[#CBD5E1] rounded-lg px-2 pt-3 pb-1.5 flex items-center mb-4 shadow-xl gap-1.5 overflow-x-auto max-w-full scrollbar-none`}>
                   {sortedDayKeys.map((dayNum) => {
                     const dayInfo = displayData?.itinerary?.[dayNum] || {};
                     return (
                       <div key={dayNum} className="relative group shrink-0">
                         <button 
                           onClick={() => setSelectedDay(dayNum)} 
-                          className={`flex flex-col items-center py-1 px-2.5 rounded transition-all font-mono focus:outline-none focus:ring-0 shrink-0 ${
+                          className={`flex flex-col items-center py-1 px-2 rounded transition-all font-mono focus:outline-none focus:ring-0 shrink-0 ${
                             effectiveSelectedDay === dayNum ? 'bg-[#1E293B] text-white shadow' : 'text-[#475569] hover:text-[#0F172A] bg-white border border-gray-200'
                           }`}
                         >
-                          <span className="text-[8px] opacity-80">D-{dayNum}</span>
+                          <span className="text-[8px] opacity-80 leading-tight mb-0.5">D-{dayNum}</span>
                           {isAdmin ? (
-                            <div className="space-y-0.5 text-center" onClick={(e) => e.stopPropagation()}>
-                              <input className="w-9 text-center text-[10px] font-black bg-white border rounded text-[#1E293B] focus:outline-none" value={dayInfo.date || ""} onChange={(e) => {
+                            <div className="flex flex-col items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                              <input className="block w-11 text-center text-[10px] font-black bg-white border rounded px-0.5 py-0.5 text-[#1E293B] focus:outline-none" value={dayInfo.date || ""} onChange={(e) => {
                                 const newItin = {...editData.itinerary};
                                 newItin[dayNum] = { ...newItin[dayNum], date: e.target.value };
                                 setEditData({...editData, itinerary: newItin});
                               }} />
-                              <input className="w-9 text-center text-[8px] bg-white border rounded text-gray-500 focus:outline-none" value={dayInfo.weekday || ""} onChange={(e) => {
+                              <input className="block w-11 text-center text-[9px] bg-white border rounded px-0.5 py-0.5 text-gray-500 focus:outline-none" value={dayInfo.weekday || ""} onChange={(e) => {
                                 const newItin = {...editData.itinerary};
                                 newItin[dayNum] = { ...newItin[dayNum], weekday: e.target.value };
                                 setEditData({...editData, itinerary: newItin});
@@ -2064,7 +2095,7 @@ export default function App() {
                           )}
                         </button>
                         {isAdmin && dayNum !== 1 && (
-                          <button onClick={() => removeDay(dayNum)} aria-label={`刪除 DAY ${dayNum}`} className="absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-full p-1 opacity-95 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity shadow">
+                          <button onClick={() => removeDay(dayNum)} aria-label={`刪除 DAY ${dayNum}`} className="absolute -top-2 -right-1.5 bg-red-600 text-white rounded-full p-1 opacity-95 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity shadow">
                             <Trash2 size={9} />
                           </button>
                         )}
@@ -2226,7 +2257,7 @@ export default function App() {
                                           placeholder="名稱 (如手冊)" 
                                         />
                                         <input 
-                                          className="flex-1 text-[11px] border border-gray-300 rounded px-2 py-1 bg-white" 
+                                          className="flex-1 min-w-0 text-[11px] border border-gray-300 rounded px-2 py-1 bg-white" 
                                           value={att?.url || ""} 
                                           onChange={(e) => handleAttachmentChange(effectiveSelectedDay, idx, attIdx, 'url', e.target.value)} 
                                           placeholder="網址" 
@@ -2685,15 +2716,15 @@ export default function App() {
       `}</style>
 
       {/* 網頁主容器（手機版維持 max-w-md；電腦版自動擴展至 max-w-7xl 寬版工作台） */}
-      <div className={`app-main-view max-w-md ${d('lg:max-w-7xl')} mx-auto bg-[#F8FAFC] min-h-screen pb-28 ${d('lg:pb-10')} font-sans shadow-2xl relative border-x border-[#CBD5E1] transition-all duration-200`}>
+      <div className={`app-main-view max-w-md ${d('lg:max-w-7xl')} mx-auto bg-[#F8FAFC] min-h-screen ${isAdmin ? 'pb-28' : 'pb-24'} ${d('lg:pb-10')} font-sans shadow-2xl relative border-x border-[#CBD5E1] transition-all duration-200`}>
         
         {/* 頂部導覽列 */}
-        <div className="bg-white border-b border-[#CBD5E1] shadow-sm sticky top-0 z-50 px-4 lg:px-6 py-2.5">
-          <div className="flex justify-between items-center gap-3">
+        <div className="bg-white border-b border-[#CBD5E1] shadow-sm sticky top-0 z-50 px-3 lg:px-6 py-2.5">
+          <div className="flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 lg:gap-3">
             {/* 左側：品牌名稱 */}
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="text-[#0F172A] font-black text-xs md:text-sm tracking-widest font-mono flex items-center truncate">
-                <TrendingUp size={16} className="mr-1.5 text-[#2563EB] shrink-0" /> {appData?.brandName}
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              <div className="text-[#0F172A] font-black text-[11px] sm:text-xs md:text-sm tracking-wide sm:tracking-widest font-mono flex items-center truncate">
+                <TrendingUp size={15} className="mr-1 sm:mr-1.5 text-[#2563EB] shrink-0" /> {appData?.brandName}
               </div>
               {isDirty && (
                 <span className="inline-flex items-center gap-1 text-[9px] bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full font-mono font-bold shrink-0">
@@ -2798,63 +2829,69 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleAdminLogin}
-                className={`inline-flex items-center text-[10px] lg:text-[11px] font-bold px-2.5 py-1.5 rounded-md transition-colors ${
+                className={`inline-flex items-center text-[10px] lg:text-[11px] font-bold px-2 py-1 lg:px-2.5 lg:py-1.5 rounded-md transition-colors whitespace-nowrap ${
                   isAdmin
                     ? 'bg-[#2563EB] text-white hover:bg-[#1D4ED8]'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
                 }`}
               >
-                <Shield size={12} className="mr-1" />
-                {isAdmin ? 'ADMIN (登出)' : '管理員'}
+                <Shield size={12} className="mr-1 shrink-0" />
+                {isAdmin ? (
+                  <><span className="sm:hidden">登出</span><span className="hidden sm:inline">ADMIN (登出)</span></>
+                ) : '管理員'}
               </button>
             </div>
           </div>
 
-          {/* 管理員工具列（電腦版自動排成單一水平列） */}
+          {/* 管理員工具列（手機自動整齊換行；電腦版排成單一水平列） */}
           {isAdmin && (
             <div className={`mt-2 pt-2 border-t border-gray-100 font-mono text-[11px] flex flex-col ${d('lg:flex-row lg:items-center lg:justify-between')} gap-2`}>
-              <div className="flex items-center gap-1.5">
-                <span className="text-gray-500 font-bold shrink-0">行程切換:</span>
-                <select 
-                  className={`flex-1 ${d('lg:w-64 lg:flex-none')} bg-gray-50 border border-gray-300 rounded px-2 py-1 text-[11px] font-bold text-[#0F172A]`}
-                  value={currentTourId}
-                  onChange={(e) => handleSwitchTour(e.target.value)}
-                >
-                  {availableTours.map((t) => (
-                    <option key={t} value={t}>
-                      {t === 'default' ? 'default (預設 Semicon JP)' : t}
-                    </option>
-                  ))}
-                </select>
-                <button 
-                  onClick={handleCreateNewTour} 
-                  title="建立全新行程空間"
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-2.5 py-1 rounded text-[11px] shrink-0 shadow-sm"
-                >
-                  + 新增行程
-                </button>
-                <button 
-                  onClick={handleCopyLink} 
-                  title="複製此行程專屬分享網址"
-                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded border border-gray-300 shrink-0 flex items-center text-[11px]"
-                >
-                  {copied ? <><Check size={12} className="text-green-600 mr-1" />已複製</> : <><Copy size={12} className="mr-1" />分享連結</>}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportJsonBackup}
-                  title="下載目前行程 JSON 備份檔"
-                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded border border-gray-300 shrink-0 flex items-center text-[11px]"
-                >
-                  <Download size={12} className="mr-1" />備份
-                </button>
-                <label
-                  title="從 JSON 備份檔還原行程"
-                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded border border-gray-300 shrink-0 flex items-center text-[11px] cursor-pointer"
-                >
-                  <Upload size={12} className="mr-1" />還原
-                  <input type="file" accept="application/json,.json" className="hidden" onChange={handleImportJsonBackup} />
-                </label>
+              <div className={`flex flex-wrap items-center gap-1.5 min-w-0 ${d('lg:flex-nowrap')}`}>
+                <div className={`flex items-center gap-1.5 w-full ${d('lg:w-auto')} min-w-0`}>
+                  <span className="text-gray-500 font-bold shrink-0">行程切換:</span>
+                  <select 
+                    className={`flex-1 min-w-0 ${d('lg:w-64 lg:flex-none')} bg-gray-50 border border-gray-300 rounded px-2 py-1 text-[11px] font-bold text-[#0F172A]`}
+                    value={currentTourId}
+                    onChange={(e) => handleSwitchTour(e.target.value)}
+                  >
+                    {availableTours.map((t) => (
+                      <option key={t} value={t}>
+                        {t === 'default' ? 'default (預設 Semicon JP)' : t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className={`flex flex-wrap items-center gap-1.5 w-full ${d('lg:w-auto')}`}>
+                  <button 
+                    onClick={handleCreateNewTour} 
+                    title="建立全新行程空間"
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-2.5 py-1 rounded text-[11px] shrink-0 shadow-sm whitespace-nowrap"
+                  >
+                    + 新增行程
+                  </button>
+                  <button 
+                    onClick={handleCopyLink} 
+                    title="複製此行程專屬分享網址"
+                    className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded border border-gray-300 shrink-0 flex items-center text-[11px] whitespace-nowrap"
+                  >
+                    {copied ? <><Check size={12} className="text-green-600 mr-1" />已複製</> : <><Copy size={12} className="mr-1" />分享連結</>}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportJsonBackup}
+                    title="下載目前行程 JSON 備份檔"
+                    className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded border border-gray-300 shrink-0 flex items-center text-[11px] whitespace-nowrap"
+                  >
+                    <Download size={12} className="mr-1" />備份
+                  </button>
+                  <label
+                    title="從 JSON 備份檔還原行程"
+                    className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded border border-gray-300 shrink-0 flex items-center text-[11px] cursor-pointer whitespace-nowrap"
+                  >
+                    <Upload size={12} className="mr-1" />還原
+                    <input type="file" accept="application/json,.json" className="hidden" onChange={handleImportJsonBackup} />
+                  </label>
+                </div>
               </div>
 
               <div className={`flex flex-col ${d('lg:flex-row lg:items-center')} gap-1.5`}>
@@ -2897,12 +2934,12 @@ export default function App() {
 
         {/* 手機版（或手機預覽）浮動儲存按鈕 */}
         {isAdmin && (
-          <div className={`${d('lg:hidden')} fixed bottom-20 left-0 right-0 max-w-md mx-auto px-4 z-40 pointer-events-none animate-in fade-in duration-200`}>
+          <div className={`${d('lg:hidden')} fixed bottom-[calc(62px+max(1.25rem,env(safe-area-inset-bottom)))] left-0 right-0 max-w-md mx-auto px-3 z-40 pointer-events-none animate-in fade-in duration-200`}>
             <button 
               onClick={handleSaveToCloud}
-              className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold py-3.5 px-4 rounded-xl shadow-xl flex items-center justify-center font-mono text-sm pointer-events-auto border-2 border-white/20 active:scale-95 transition-all"
+              className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold py-2.5 px-4 rounded-xl shadow-xl flex items-center justify-center font-mono text-xs pointer-events-auto border border-white/25 active:scale-95 transition-all"
             >
-              <Save size={18} className="mr-2" /> {isDirty ? '儲存未同步變更至雲端' : '儲存並同步至雲端'}
+              <Save size={15} className="mr-1.5" /> {isDirty ? '儲存未同步變更至雲端' : '儲存並同步至雲端'}
             </button>
           </div>
         )}
@@ -3055,7 +3092,7 @@ export default function App() {
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-[11px] shrink-0">
                 <div className="font-bold text-amber-800 flex items-center gap-1.5"><KeyRound size={12} className="shrink-0" /> 研究助理連線設定（建議從控制面板點「行程助理」免密碼進入）</div>
                 <div className="text-[10px] text-amber-800/85 leading-relaxed">
-                  自動授權憑證僅保存在本機瀏覽器，絕不上傳 Firebase；若手動開啟本頁，亦可在此貼上備用存取密碼。
+                  自動授權憑證僅保存在本機瀏覽器，絕不寫入公開行程檔；若手動開啟本頁，亦可在此貼上備用存取密碼。
                 </div>
                 <input
                   type="password"
@@ -3083,7 +3120,7 @@ export default function App() {
                 value={reportQuery}
                 onChange={(e) => setReportQuery(e.target.value)}
                 placeholder="輸入公司名稱、代碼或關鍵字（如 CAPCOM、2330、NVDA）"
-                className="flex-1 text-xs border border-gray-300 rounded-lg px-3 py-2 bg-[#F8FAFC] text-[#0F172A] focus:bg-white focus:border-indigo-500 focus:outline-none"
+                className="flex-1 min-w-0 text-xs border border-gray-300 rounded-lg px-3 py-2 bg-[#F8FAFC] text-[#0F172A] focus:bg-white focus:border-indigo-500 focus:outline-none"
               />
               <button
                 type="submit"
@@ -3267,13 +3304,25 @@ export default function App() {
                 <X size={16} />
               </button>
             </div>
-            <p className="text-[11px] text-gray-500">請輸入管理密碼以啟用編輯功能：</p>
+            <p className="text-[11px] text-gray-500 leading-relaxed">已登入法服控制台？點選「行程助理」即可免密碼自動解鎖管理模式：</p>
+            <a
+              href={`${(isSafeApiBase(researchApiBase) ? String(researchApiBase).replace(/\/+$/, '') : 'https://webex-ai-backend-us.onrender.com')}/panel`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold py-2.5 rounded-lg text-xs flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+            >
+              <ExternalLink size={13} /> 前往法服控制台免密碼登入
+            </a>
+            <div className="flex items-center gap-2 pt-1">
+              <div className="flex-1 h-px bg-gray-200" />
+              <span className="text-[10px] text-gray-400">或輸入備用管理密碼</span>
+              <div className="flex-1 h-px bg-gray-200" />
+            </div>
             <input
               type="password"
-              autoFocus
               value={passwordInput}
               onChange={(e) => setPasswordInput(e.target.value)}
-              placeholder="輸入密碼"
+              placeholder="輸入備用密碼"
               className="w-full text-xs border border-gray-300 rounded-lg px-3 py-2 text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
             />
             <div className="flex gap-2 pt-1">
@@ -3286,9 +3335,9 @@ export default function App() {
               </button>
               <button
                 type="submit"
-                className="flex-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold py-2 rounded-lg text-xs"
+                className="flex-1 bg-[#1E293B] hover:bg-[#0F172A] text-white font-bold py-2 rounded-lg text-xs"
               >
-                確認解鎖
+                密碼解鎖
               </button>
             </div>
           </form>

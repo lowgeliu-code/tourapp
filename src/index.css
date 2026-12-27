@@ -145,6 +145,14 @@ html[data-theme="light"] .tour-day-header {
   border-left: 3px solid #A67229 !important;
 }
 
+html,
+body,
+.tour-app-root,
+.app-main-view {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 /* Segmented Font Size Control & Theme Toggle */
 .tour-font-control {
   display: inline-flex;
@@ -199,6 +207,16 @@ html[data-theme="light"] .tour-day-header {
 .tour-theme-btn:hover {
   background: rgba(166, 114, 41, 0.16);
   border-color: #A67229;
+}
+
+@media (max-width: 480px) {
+  .tour-font-seg {
+    padding: 4px 6px;
+  }
+  .tour-theme-btn {
+    padding: 4px 7px;
+    gap: 3px;
+  }
 }
 
 /* ==========================================================================
