@@ -1113,6 +1113,9 @@ export default function App() {
   };
 
   const [showMatrixModal, setShowMatrixModal] = useState(false);
+  const [matrixViewMode, setMatrixViewMode] = useState(() => (
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'list' : 'table'
+  ));
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordInput, setPasswordInput] = useState("");
 
@@ -1942,9 +1945,8 @@ export default function App() {
                 {/* 活動主題看板 */}
                 <div className="bg-[#1A2332] text-[#E2E8F0] p-5 rounded-lg shadow-md border-l-4 border-[#3B82F6] relative overflow-hidden font-mono mb-4 lg:mb-0">
                   <div className="relative z-10">
-                    <div className="text-[10px] tracking-widest text-[#60A5FA] mb-1">EQUITY RESEARCH // 2026</div>
                     <h2 className="text-xl font-black tracking-tight">{displayData?.eventTitle}</h2>
-                    <div className="flex items-center text-xs opacity-80 mt-3">
+                    <div className="flex items-center text-xs opacity-80 mt-2.5">
                       <MapPin size={13} className="mr-1 text-[#60A5FA] shrink-0" />
                       <span>{displayData?.eventLocation}</span>
                     </div>
@@ -1952,11 +1954,11 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* 管理員：展會基本資訊設定 */}
+                {/* 管理員：基本設定 */}
                 {isAdmin && (
                   <div className="bg-white border-2 border-[#2563EB] p-4 rounded-lg shadow-sm space-y-3 font-mono mb-4 lg:mb-0">
                     <div className="text-xs font-bold text-[#1E293B] border-b border-gray-200 pb-2 flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5"><Edit3 size={15} className="text-[#2563EB] shrink-0" /> 展會基本設定</span>
+                      <span className="flex items-center gap-1.5"><Edit3 size={15} className="text-[#2563EB] shrink-0" /> 基本設定</span>
                       <span className="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-bold truncate">{currentTourId}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -1965,16 +1967,16 @@ export default function App() {
                         <input className="w-full min-w-0 text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white font-bold focus:outline-none focus:border-[#2563EB]" value={editData?.brandName || ""} onChange={(e) => setEditData({...editData, brandName: e.target.value})} />
                       </div>
                       <div className="min-w-0">
-                        <label className="text-[10px] text-gray-500 block mb-0.5">展會日期</label>
+                        <label className="text-[10px] text-gray-500 block mb-0.5">活動日期</label>
                         <input className="w-full min-w-0 text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#2563EB]" value={editData?.eventDate || ""} onChange={(e) => setEditData({...editData, eventDate: e.target.value})} />
                       </div>
                     </div>
                     <div>
-                      <label className="text-[10px] text-gray-500 block mb-0.5">活動大標題</label>
+                      <label className="text-[10px] text-gray-500 block mb-0.5">標題</label>
                       <input className="w-full text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white font-bold focus:outline-none focus:border-[#2563EB]" value={editData?.eventTitle || ""} onChange={(e) => setEditData({...editData, eventTitle: e.target.value})} />
                     </div>
                     <div>
-                      <label className="text-[10px] text-gray-500 block mb-0.5">展覽地點</label>
+                      <label className="text-[10px] text-gray-500 block mb-0.5">地點</label>
                       <input className="w-full text-xs border border-gray-300 rounded p-1.5 bg-[#F8FAFC] focus:bg-white focus:outline-none focus:border-[#2563EB]" value={editData?.eventLocation || ""} onChange={(e) => setEditData({...editData, eventLocation: e.target.value})} />
                     </div>
                   </div>
@@ -1984,7 +1986,7 @@ export default function App() {
                 {!forceMobileView && (
                   <div className="hidden lg:block bg-white border border-[#CBD5E1] rounded-lg p-3 shadow-sm font-mono">
                     <div className="flex items-center justify-between border-b border-gray-200 pb-2 mb-2.5">
-                      <span className="text-[11px] font-black text-[#0F172A] tracking-wider">SCHEDULE DAYS ({sortedDayKeys.length} 天)</span>
+                      <span className="text-[11px] font-black text-[#0F172A] tracking-wider">行程天數（{sortedDayKeys.length} 天）</span>
                       {isAdmin && (
                         <button onClick={addDay} className="text-[11px] font-bold text-[#2563EB] hover:bg-blue-50 px-2 py-0.5 rounded border border-dashed border-[#2563EB] flex items-center">
                           <PlusCircle size={12} className="mr-1" /> 新增天數
@@ -2064,11 +2066,8 @@ export default function App() {
 
               {/* ===== 右側主工作區（議程時間軸與雙欄卡片編輯器） ===== */}
               <div className="flex-1 min-w-0">
-                <div className="flex justify-between items-center mb-2">
-                  <div>
-                    <div className="text-[10px] font-mono text-[#2563EB] font-bold tracking-widest">TIMELINE</div>
-                    <h2 className={`text-xl ${d('lg:text-2xl')} font-black text-[#0F172A] font-mono`}>行程議程總覽</h2>
-                  </div>
+                <div className="flex justify-between items-center mb-3">
+                  <h2 className={`text-lg ${d('lg:text-2xl')} font-black text-[#0F172A] font-mono`}>行程議程</h2>
                   {isAdmin && (
                     <button
                       onClick={() => addEvent(effectiveSelectedDay)}
@@ -2078,16 +2077,6 @@ export default function App() {
                     </button>
                   )}
                 </div>
-
-                <p className="text-[11px] text-gray-500 mb-3 font-mono flex items-start gap-1.5 leading-relaxed">
-                  {isAdmin ? (
-                    <>
-                      <Wrench size={12} className="shrink-0 text-[#2563EB] mt-0.5" />
-                      <span className={d('lg:hidden')}>管理模式：點上方日期切換，點下方卡片即可編輯時間與內容。</span>
-                      {!forceMobileView && <span className="hidden lg:inline">管理員模式：電腦版已展開為雙欄表單，可直接編輯各欄位並調整順序。</span>}
-                    </>
-                  ) : "點擊日期檢視當日詳細參訪與會議安排。"}
-                </p>
 
                 {/* 手機版（或手機預覽）水平日期列：固定緊貼精簡頂部列下方，點一下輕鬆切換天數 */}
                 <div
@@ -2308,22 +2297,22 @@ export default function App() {
                                 {/* 編輯左欄：基本資訊 */}
                                 <div className={`${d('lg:col-span-6')} space-y-2.5`}>
                                   <div>
-                                    <label className="text-[10px] font-bold text-gray-500 block mb-0.5">主標題 (公司 / 參訪名稱)</label>
-                                    <input className="w-full font-bold text-[#0F172A] border border-gray-300 rounded bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none px-2 py-1.5 text-xs" value={ev?.title || ""} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'title', e.target.value)} placeholder="主標題 (公司/參訪名稱)" />
+                                    <label className="text-[10px] font-bold text-gray-500 block mb-0.5">名稱</label>
+                                    <input className="w-full font-bold text-[#0F172A] border border-gray-300 rounded bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none px-2 py-1.5 text-xs" value={ev?.title || ""} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'title', e.target.value)} placeholder="公司或行程名稱" />
                                   </div>
                                   <div>
-                                    <label className="text-[10px] font-bold text-gray-500 block mb-0.5">副標題 / 接洽窗口 (可按 Enter 換行)</label>
+                                    <label className="text-[10px] font-bold text-gray-500 block mb-0.5">窗口 / 說明</label>
                                     <textarea 
                                       className="w-full text-xs text-gray-700 border border-gray-300 rounded bg-[#F8FAFC] p-2 focus:bg-white focus:border-[#2563EB] focus:outline-none" 
                                       rows="3"
                                       value={ev?.subtitle || ""} 
                                       onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'subtitle', e.target.value)} 
-                                      placeholder="副標題 (可直接按 Enter 換行，例如接洽窗口與職稱)" 
+                                      placeholder="接洽窗口或說明（可換行）" 
                                     />
                                   </div>
                                   <div>
-                                    <label className="text-[10px] font-bold text-gray-500 block mb-0.5">地址或備註</label>
-                                    <input className="w-full text-xs text-gray-700 border border-gray-300 rounded bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none px-2 py-1.5" value={ev?.note || ""} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'note', e.target.value)} placeholder="地址或備註" />
+                                    <label className="text-[10px] font-bold text-gray-500 block mb-0.5">地址 / 備註</label>
+                                    <input className="w-full text-xs text-gray-700 border border-gray-300 rounded bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none px-2 py-1.5" value={ev?.note || ""} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'note', e.target.value)} placeholder="地址或補充說明" />
                                   </div>
                                   <div>
                                     <label className="text-[10px] font-bold text-gray-500 block mb-0.5">Google Maps 連結</label>
@@ -2475,6 +2464,18 @@ export default function App() {
                             </div>
                           ) : (
                             /* ===== 一般閱讀模式 ===== */
+                            (() => {
+                              const cleanNote = String(ev?.note || '').trim();
+                              const cleanSub = String(ev?.subtitle || '').trim();
+                              const showNote = Boolean(cleanNote && !cleanSub.includes(cleanNote));
+                              const hasActionBtns = Boolean(
+                                isSafeHttpUrl(ev?.mapUrl)
+                                || (ev?.attachments || []).some((a) => isSafeHttpUrl(a?.url))
+                                || (ev?.files || []).some((f) => Boolean(f?.url))
+                                || (ev?.notes || []).some((n) => Boolean(n?.title))
+                                || (ev?.showResearch && (ev?.researchPoint || ev?.researchQA))
+                              );
+                              return (
                             <>
                               <div className="flex items-start">
                                 <div className="bg-[#F1F5F9] text-[#1E293B] p-2 rounded mr-3 shrink-0">
@@ -2482,11 +2483,12 @@ export default function App() {
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className={`font-bold text-[#0F172A] text-xs ${d('lg:text-sm')}`}>{ev?.title}</div>
-                                  {ev?.subtitle && <div className={`text-[11px] ${d('lg:text-xs')} text-gray-600 mt-1 whitespace-pre-line leading-relaxed`}>{ev.subtitle}</div>}
-                                  {ev?.note && <div className={`text-[10px] ${d('lg:text-xs')} text-[#2563EB] mt-1.5 font-sans font-medium`}>{ev.note}</div>}
+                                  {cleanSub && <div className={`text-[11px] ${d('lg:text-xs')} text-gray-600 mt-1 whitespace-pre-line leading-relaxed`}>{cleanSub}</div>}
+                                  {showNote && <div className={`text-[10px] ${d('lg:text-xs')} text-[#2563EB] mt-1.5 font-sans font-medium`}>{cleanNote}</div>}
                                 </div>
                               </div>
                               
+                              {hasActionBtns && (
                               <div className="flex flex-wrap gap-2 mt-3 pt-2.5 border-t border-[#F1F5F9] font-sans items-center">
                                 {isSafeHttpUrl(ev?.mapUrl) && (
                                   <a href={ev.mapUrl} target="_blank" rel="noopener noreferrer" className="flex items-center text-[10px] lg:text-xs font-bold text-[#1E293B] bg-[#F1F5F9] hover:bg-[#E2E8F0] px-2.5 py-1 rounded transition-colors">
@@ -2542,8 +2544,11 @@ export default function App() {
                                   </button>
                                 )}
                               </div>
+                              )}
                               {renderImportedReportCards(ev, effectiveSelectedDay, idx, false)}
                             </>
+                              );
+                            })()
                           )}
                         </div>
                       </div>
@@ -2555,9 +2560,9 @@ export default function App() {
                   )}
                   
                   {isAdmin && (
-                    <div className={`ml-[72px] ${d('lg:ml-[104px]')} mt-2 font-mono`}>
-                      <button onClick={() => addEvent(effectiveSelectedDay)} className="flex items-center text-xs font-bold text-[#1E293B] bg-white px-4 py-2.5 rounded-lg border-2 border-[#2563EB] border-dashed hover:bg-blue-50 transition-colors">
-                        <PlusCircle size={15} className="mr-1.5 text-[#2563EB]" /> 新增活動至 DAY {effectiveSelectedDay}
+                    <div className={`ml-0 ${d('lg:ml-[104px]')} mt-2 font-mono`}>
+                      <button onClick={() => addEvent(effectiveSelectedDay)} className="w-full lg:w-auto flex items-center justify-center text-xs font-bold text-[#1E293B] bg-white px-4 py-2.5 rounded-lg border-2 border-[#2563EB] border-dashed hover:bg-blue-50 transition-colors">
+                        <PlusCircle size={15} className="mr-1.5 text-[#2563EB]" /> 新增 DAY {effectiveSelectedDay} 活動
                       </button>
                     </div>
                   )}
@@ -2574,10 +2579,7 @@ export default function App() {
         return (
           <div className={`p-4 ${d('lg:p-6')} animate-in fade-in duration-300 font-mono pb-20 ${d('lg:pb-8')}`}>
             <div className="flex flex-wrap justify-between items-end gap-2 mb-3">
-              <div>
-                <div className="text-[10px] text-[#2563EB] font-bold tracking-widest mb-1">COMPLIANCE & CHECK</div>
-                <h2 className={`text-xl ${d('lg:text-2xl')} font-black text-[#0F172A]`}>行前裝備清單</h2>
-              </div>
+              <h2 className={`text-lg ${d('lg:text-2xl')} font-black text-[#0F172A]`}>行前清單</h2>
               {clItems.length > 0 && (
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold text-[#2563EB]">
@@ -2605,13 +2607,13 @@ export default function App() {
               </div>
             )}
             
-            <p className="text-[11px] text-gray-500 mb-5">勾選狀態僅保留在當前終端裝置，管理員可編輯項目。</p>
+            <p className="text-[11px] text-gray-500 mb-4">勾選紀錄僅存於本機。</p>
 
             <div className={`grid grid-cols-1 ${isAdmin ? d('lg:grid-cols-2 lg:gap-6') : ''} gap-4 items-start`}>
               {isAdmin && (
                 <div className="bg-white border-2 border-[#2563EB] p-4 rounded-lg shadow-sm space-y-2.5">
                   <div className="text-xs font-bold text-[#1E293B] border-b border-gray-200 pb-2 mb-2 flex items-center gap-1.5">
-                    <Wrench size={13} className="text-[#2563EB]" /> 管理員：編輯裝備項目
+                    <Wrench size={13} className="text-[#2563EB]" /> 編輯清單項目
                   </div>
                   {clItems.map((item, idx) => (
                     <div key={item?.id || idx} className="flex items-center gap-2">
@@ -2647,13 +2649,10 @@ export default function App() {
         return (
           <div className={`p-4 ${d('lg:p-6')} space-y-6 animate-in fade-in duration-300 font-mono pb-20 ${d('lg:pb-8')}`}>
             <div className="flex justify-between items-center mb-1">
-              <div>
-                <div className="text-[10px] text-[#2563EB] font-bold tracking-widest mb-1">INFORMATION & CONTACT</div>
-                <h2 className={`text-xl ${d('lg:text-2xl')} font-black text-[#0F172A]`}>資訊與聯絡窗口</h2>
-              </div>
+              <h2 className={`text-lg ${d('lg:text-2xl')} font-black text-[#0F172A]`}>聯絡資訊</h2>
               {isAdmin && (
                 <button onClick={addInfoCard} className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs flex items-center shadow">
-                  <PlusCircle size={14} className="mr-1.5" /> 新增資訊卡片
+                  <PlusCircle size={14} className="mr-1.5" /> 新增卡片
                 </button>
               )}
             </div>
@@ -2661,7 +2660,7 @@ export default function App() {
             {isAdmin && (
               <div className="bg-[#F8FAFC] border-2 border-[#2563EB] p-4 rounded-xl shadow-sm space-y-4 text-xs">
                   <div className="font-bold text-[#1E293B] flex items-center gap-1.5 border-b pb-2">
-                  <Wrench size={13} className="text-[#2563EB]" /> 管理員：管理資訊卡片 (自訂圖示與明細)
+                  <Wrench size={13} className="text-[#2563EB]" /> 編輯資訊卡片
                 </div>
 
                 <div className={`grid grid-cols-1 ${d('lg:grid-cols-2')} gap-4`}>
@@ -2688,7 +2687,7 @@ export default function App() {
                       </div>
 
                       <div className="space-y-1.5 pt-1">
-                        <div className="text-[10px] font-bold text-[#2563EB]">明細欄位 (左邊填標題，右邊填內容)：</div>
+                        <div className="text-[10px] font-bold text-[#2563EB]">聯絡明細</div>
                         {(card?.items || []).map((item, itemIdx) => (
                           <div key={itemIdx} className="flex items-center gap-1.5">
                             <input 
@@ -2740,12 +2739,6 @@ export default function App() {
                   </div>
                 </div>
               ))}
-            </div>
-
-            <div className="mt-auto pt-4 pb-4 text-center">
-              <button onClick={handleAdminLogin} className="text-[#64748B] hover:text-[#0F172A] flex items-center justify-center w-full text-xs font-bold transition-colors">
-                <Shield size={14} className="mr-1 text-[#2563EB]" />{isAdmin ? '登出後台管理' : '系統後台解鎖'}
-              </button>
             </div>
           </div>
         );
@@ -2945,7 +2938,7 @@ export default function App() {
                   >
                     {availableTours.map((t) => (
                       <option key={t} value={t}>
-                        {t === 'default' ? 'default (預設 Semicon JP)' : t}
+                        {t === 'default' ? '預設行程' : t}
                       </option>
                     ))}
                   </select>
@@ -2988,9 +2981,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShowMatrixModal(true)}
-                    className="w-full lg:w-auto bg-[#1E293B] hover:bg-[#0F172A] text-white font-bold py-1.5 px-3 rounded text-[11px] flex items-center justify-center shadow transition-colors"
+                    className="w-full lg:w-auto bg-[#1E293B] hover:bg-[#0F172A] text-white font-bold py-1.5 px-3 rounded text-[11px] flex items-center justify-center shadow transition-colors whitespace-nowrap"
                   >
-                    <Table size={13} className="mr-1.5 text-blue-400 shrink-0" /> 輸出詳細行程表
+                    <Table size={13} className="mr-1.5 text-blue-400 shrink-0" /> 行程總表
                   </button>
                   <button
                     type="button"
@@ -3432,8 +3425,19 @@ export default function App() {
         </div>
       )}
 
-      {/* 外資矩陣行程總表 Modal */}
-      {showMatrixModal && (
+      {/* 行程總表預覽與列印 Modal */}
+      {showMatrixModal && (() => {
+        const formatEventNote = (ev) => {
+          const note = String(ev?.note || '').trim();
+          const sub = String(ev?.subtitle || '').trim();
+          return note && !sub.includes(note) ? note : '';
+        };
+        const meetPoints = sortedDayKeys.map((dNum) => {
+          const firstNote = String(displayData?.itinerary?.[dNum]?.events?.[0]?.note || '').trim();
+          return /集合|報到|大廳|機場/.test(firstNote) ? firstNote : '';
+        });
+        const hasMeetRow = meetPoints.some(Boolean);
+        return (
         <div 
           className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-2 md:p-6 animate-in fade-in duration-200 overscroll-contain print:p-0 print:bg-white"
           onClick={(e) => {
@@ -3441,175 +3445,192 @@ export default function App() {
           }}
         >
           <div 
-            className="bg-white rounded-2xl max-w-6xl w-full h-[92vh] shadow-2xl flex flex-col font-sans overflow-hidden border border-gray-200 print-target-modal"
+            className="bg-white rounded-2xl max-w-6xl w-full max-h-[92vh] h-[92vh] shadow-2xl flex flex-col font-sans overflow-hidden border border-gray-200 print-target-modal"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-3 bg-gray-50 border-b flex justify-between items-center shrink-0 no-print">
-              <div className="flex items-center space-x-2">
-                <span className="font-bold text-sm text-[#0F172A] flex items-center gap-1.5"><Table size={15} className="text-[#003B73]" /> 外資矩陣行程總表預覽</span>
-                <span className="text-[10px] bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded">
+            {/* 精簡單排頂部列（不換行、不擠壓） */}
+            <div className="px-3 py-2.5 bg-gray-50 border-b border-gray-200 flex items-center justify-between gap-2 shrink-0 no-print">
+              <div className="flex items-center gap-2 min-w-0">
+                <Table size={15} className="text-[#003B73] shrink-0" />
+                <span className="font-bold text-sm text-[#0F172A] whitespace-nowrap">行程總表</span>
+                <span className="hidden sm:inline text-[11px] text-gray-500 truncate">
                   {displayData?.eventTitle}
                 </span>
               </div>
-              <div className="flex items-center space-x-2">
-                <button 
-                  onClick={() => window.print()}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs flex items-center shadow transition-all cursor-pointer"
-                >
-                  <Printer size={13} className="mr-1" /> 列印 / 另存 PDF
-                </button>
-                <button 
-                  onClick={() => setShowMatrixModal(false)}
-                  className="text-gray-400 hover:text-gray-600 p-1.5 rounded-full hover:bg-gray-200 cursor-pointer"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-auto p-4 md:p-6 bg-white print:p-0 print:overflow-visible">
-              <div className="w-full border border-gray-300 rounded overflow-hidden bg-white print-table-wrapper print:border-gray-400">
-                <div className="px-3 py-2 bg-white border-b border-gray-300 flex justify-between items-center shrink-0">
-                  <div className="flex items-baseline space-x-3">
-                    <h1 className="text-2xl font-black tracking-tight text-[#003B73] font-serif">行程表</h1>
-                    <span className="text-[10px] font-bold text-gray-500 font-mono tracking-wider uppercase">
-                      {displayData?.brandName} // {displayData?.eventDate}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center space-x-3 text-[10px] font-bold text-gray-700">
-                    {hasTripEvents && (
-                      <div className="flex items-center">
-                        <span className="w-2.5 h-2.5 bg-[#E4EEF8] border border-[#CCE0F3] mr-1 rounded-xs"></span> 行程
-                      </div>
-                    )}
-                    {hasVisitEvents && (
-                      <div className="flex items-center">
-                        <span className="w-2.5 h-2.5 bg-[#FFF6E5] border border-[#FDE5BE] mr-1 rounded-xs"></span> 參訪行程
-                      </div>
-                    )}
-                    {hasGuideEvents && (
-                      <div className="flex items-center">
-                        <span className="w-2.5 h-2.5 bg-[#EBF7EE] border border-[#CDEBD4] mr-1 rounded-xs"></span> 導覽行程
-                      </div>
-                    )}
-                  </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="inline-flex rounded-lg border border-gray-300 bg-white overflow-hidden text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setMatrixViewMode('list')}
+                    className={`px-2.5 py-1 whitespace-nowrap ${matrixViewMode === 'list' ? 'bg-[#003B73] text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+                  >
+                    列表
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMatrixViewMode('table')}
+                    className={`px-2.5 py-1 whitespace-nowrap border-l border-gray-300 ${matrixViewMode === 'table' ? 'bg-[#003B73] text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+                  >
+                    表格
+                  </button>
                 </div>
-
-                <table className="w-full border-collapse text-left text-[10px] table-fixed">
-                  <thead>
-                    <tr className="bg-[#003B73] text-white">
-                      <th className="p-1.5 w-10 text-center border-r border-blue-900 font-bold">時段</th>
-                      {sortedDayKeys.map((dayNum) => {
-                        const day = displayData?.itinerary?.[dayNum];
-                        return (
-                          <th key={dayNum} className="p-1.5 border-r border-blue-900 last:border-r-0 text-center font-bold">
-                            <div>DAY {dayNum}</div>
-                            <div className="text-[9px] opacity-90">{day?.date} ({day?.weekday})</div>
-                          </th>
-                        );
-                      })}
-                    </tr>
-                    <tr className="bg-[#F8FAFC] border-b border-gray-300 text-gray-700">
-                      <th className="p-1 text-center border-r border-gray-300 bg-gray-100 font-bold text-[9px]">集合</th>
-                      {sortedDayKeys.map((dayNum) => {
-                        const day = displayData?.itinerary?.[dayNum];
-                        const firstEventNote = day?.events?.[0]?.note || "大廳集合";
-                        return (
-                          <td key={dayNum} className="p-1 text-center border-r border-gray-300 last:border-r-0 text-[8.5px] font-bold text-gray-600 truncate">
-                            {firstEventNote}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b border-gray-300">
-                      <td className="p-1 text-center font-bold bg-[#F8FAFC] border-r border-gray-300 text-gray-700 align-middle">
-                        上午
-                      </td>
-                      {sortedDayKeys.map((dayNum) => {
-                        const day = displayData?.itinerary?.[dayNum];
-                        const morningEvents = (day?.events || []).filter(e => categorizeEventSlot(e) === 'morning');
-                        return (
-                          <td key={dayNum} className="p-1 border-r border-gray-300 last:border-r-0 align-top space-y-1">
-                            {morningEvents.map((ev, eIdx) => (
-                              <div key={eIdx} className={`p-1.5 rounded border ${getEventBgColor(ev)}`}>
-                                <div className="font-bold underline text-[#0F172A] leading-tight">
-                                  {ev.time}{ev.endTime ? ` - ${ev.endTime}` : ''} {ev.title}
-                                </div>
-                                {ev.subtitle && <div className="text-[8.5px] text-gray-600 mt-0.5 leading-tight whitespace-pre-line">{ev.subtitle}</div>}
-                                {ev.note && <div className="text-[8px] text-[#2563EB] font-bold mt-0.5">註：{ev.note}</div>}
-                              </div>
-                            ))}
-                          </td>
-                        );
-                      })}
-                    </tr>
-
-                    <tr className="border-b border-gray-300 bg-[#FAFAFA]">
-                      <td className="p-1 text-center font-bold bg-[#F1F5F9] border-r border-gray-300 text-gray-700 align-middle">
-                        午餐
-                      </td>
-                      {sortedDayKeys.map((dayNum) => {
-                        const day = displayData?.itinerary?.[dayNum];
-                        const lunchEvents = (day?.events || []).filter(e => categorizeEventSlot(e) === 'lunch');
-                        return (
-                          <td key={dayNum} className="p-1 border-r border-gray-300 last:border-r-0 align-top space-y-1">
-                            {lunchEvents.length > 0 ? lunchEvents.map((ev, eIdx) => (
-                              <div key={eIdx} className={`p-1.5 rounded border ${getEventBgColor(ev)}`}>
-                                <div className="font-bold underline text-[#0F172A] leading-tight">
-                                  {ev.time} {ev.title}
-                                </div>
-                                {ev.subtitle && <div className="text-[8.5px] text-gray-600 mt-0.5 leading-tight whitespace-pre-line">{ev.subtitle}</div>}
-                                {ev.note && <div className="text-[8px] text-[#2563EB] font-bold mt-0.5">註：{ev.note}</div>}
-                              </div>
-                            )) : (
-                              <div className="text-gray-400 text-[8.5px] text-center pt-1.5">會場美食區 / 自理</div>
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-
-                    <tr>
-                      <td className="p-1 text-center font-bold bg-[#F8FAFC] border-r border-gray-300 text-gray-700 align-middle">
-                        下午
-                      </td>
-                      {sortedDayKeys.map((dayNum) => {
-                        const day = displayData?.itinerary?.[dayNum];
-                        const afternoonEvents = (day?.events || []).filter(e => categorizeEventSlot(e) === 'afternoon');
-                        return (
-                          <td key={dayNum} className="p-1 border-r border-gray-300 last:border-r-0 align-top space-y-1">
-                            {afternoonEvents.map((ev, eIdx) => (
-                              <div key={eIdx} className={`p-1.5 rounded border ${getEventBgColor(ev)}`}>
-                                <div className="font-bold underline text-[#0F172A] leading-tight">
-                                  {ev.time}{ev.endTime ? ` - ${ev.endTime}` : ''} {ev.title}
-                                </div>
-                                {ev.subtitle && <div className="text-[8.5px] text-gray-600 mt-0.5 leading-tight whitespace-pre-line">{ev.subtitle}</div>}
-                                {ev.note && <div className="text-[8px] text-[#2563EB] font-bold mt-0.5">註：{ev.note}</div>}
-                              </div>
-                            ))}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  </tbody>
-                </table>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-2.5 py-1.5 rounded-lg text-[11px] flex items-center shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Printer size={13} className="mr-1 shrink-0" /> 列印 / PDF
+                </button>
+                <button
+                  type="button"
+                  aria-label="關閉行程總表"
+                  onClick={() => setShowMatrixModal(false)}
+                  className="text-gray-500 hover:text-gray-800 p-1.5 rounded-full hover:bg-gray-200 cursor-pointer shrink-0"
+                >
+                  <X size={17} />
+                </button>
               </div>
             </div>
-            
-            <div className="p-3 bg-gray-50 border-t flex justify-end shrink-0 no-print">
-              <button 
-                onClick={() => setShowMatrixModal(false)}
-                className="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold px-4 py-2 rounded-lg text-xs cursor-pointer"
-              >
-                關閉
-              </button>
+
+            <div className="flex-1 overflow-auto p-3 md:p-5 bg-white print:p-0 print:overflow-visible">
+              {/* 手機友善逐日列表視圖（列印時隱藏，改印橫向完整表格） */}
+              <div className={`${matrixViewMode === 'list' ? 'space-y-3' : 'hidden'} print:hidden`}>
+                <div className="pb-2 border-b border-gray-200 flex items-baseline justify-between gap-2">
+                  <div className="text-base font-black text-[#003B73]">{displayData?.eventTitle}</div>
+                  <div className="text-[11px] font-bold text-gray-500 whitespace-nowrap">{displayData?.eventDate}</div>
+                </div>
+                {sortedDayKeys.map((dayNum) => {
+                  const day = displayData?.itinerary?.[dayNum];
+                  const events = day?.events || [];
+                  return (
+                    <div key={dayNum} className="border border-gray-200 rounded-xl overflow-hidden">
+                      <div className="bg-[#003B73] text-white px-3 py-2 flex items-center justify-between gap-2">
+                        <span className="text-xs font-black">DAY {dayNum} · {day?.date} ({day?.weekday})</span>
+                        {day?.title && <span className="text-[11px] opacity-90 truncate">{day.title}</span>}
+                      </div>
+                      <div className="p-2.5 space-y-2 bg-white">
+                        {events.length === 0 ? (
+                          <div className="text-xs text-gray-400 text-center py-2">尚無行程</div>
+                        ) : events.map((ev, eIdx) => {
+                          const extraNote = formatEventNote(ev);
+                          return (
+                            <div key={eIdx} className={`p-2 rounded-lg border ${getEventBgColor(ev)}`}>
+                              <div className="flex items-baseline gap-2">
+                                <span className="text-[11px] font-mono font-bold text-[#003B73] whitespace-nowrap shrink-0">
+                                  {ev.time}{ev.endTime ? `–${ev.endTime}` : ''}
+                                </span>
+                                <span className="text-xs font-bold text-[#0F172A] leading-snug">{ev.title}</span>
+                              </div>
+                              {ev.subtitle && <div className="text-[11px] text-gray-700 mt-0.5 leading-relaxed whitespace-pre-line">{ev.subtitle}</div>}
+                              {extraNote && <div className="text-[10px] text-gray-500 mt-0.5">{extraNote}</div>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* 完整橫向表格（手機可左右滑動不被壓扁；列印預設輸出 A4 橫式全頁） */}
+              <div className={`${matrixViewMode === 'table' ? 'block' : 'hidden'} print:block overflow-x-auto print:overflow-visible`}>
+                <div className="min-w-[780px] print:min-w-0 w-full border border-gray-300 rounded overflow-hidden bg-white print-table-wrapper print:border-gray-400">
+                  <div className="px-3 py-2 bg-white border-b border-gray-300 flex justify-between items-center gap-3 shrink-0">
+                    <div className="flex items-baseline gap-3 min-w-0">
+                      <h1 className="text-xl font-black tracking-tight text-[#003B73] whitespace-nowrap">{displayData?.eventTitle || '行程總表'}</h1>
+                      <span className="text-[10px] font-bold text-gray-500 font-mono whitespace-nowrap">
+                        {displayData?.brandName} · {displayData?.eventDate}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 text-[10px] font-bold text-gray-700 shrink-0 whitespace-nowrap">
+                      {hasTripEvents && (
+                        <div className="flex items-center">
+                          <span className="w-2.5 h-2.5 bg-[#E4EEF8] border border-[#CCE0F3] mr-1 rounded-sm"></span> 交通 / 餐飲
+                        </div>
+                      )}
+                      {hasVisitEvents && (
+                        <div className="flex items-center">
+                          <span className="w-2.5 h-2.5 bg-[#FFF6E5] border border-[#FDE5BE] mr-1 rounded-sm"></span> 拜訪
+                        </div>
+                      )}
+                      {hasGuideEvents && (
+                        <div className="flex items-center">
+                          <span className="w-2.5 h-2.5 bg-[#EBF7EE] border border-[#CDEBD4] mr-1 rounded-sm"></span> 導覽
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <table className="w-full border-collapse text-left text-[10px] table-fixed">
+                    <thead>
+                      <tr className="bg-[#003B73] text-white">
+                        <th className="p-1.5 w-11 text-center border-r border-blue-900 font-bold">時段</th>
+                        {sortedDayKeys.map((dayNum) => {
+                          const day = displayData?.itinerary?.[dayNum];
+                          return (
+                            <th key={dayNum} className="p-1.5 border-r border-blue-900 last:border-r-0 text-center font-bold">
+                              <div>DAY {dayNum}</div>
+                              <div className="text-[9px] font-normal opacity-90">{day?.date} ({day?.weekday})</div>
+                            </th>
+                          );
+                        })}
+                      </tr>
+                      {hasMeetRow && (
+                        <tr className="bg-[#F8FAFC] border-b border-gray-300 text-gray-700">
+                          <th className="p-1 text-center border-r border-gray-300 bg-gray-100 font-bold text-[9px]">集合</th>
+                          {meetPoints.map((mp, idx) => (
+                            <td key={idx} className="p-1 text-center border-r border-gray-300 last:border-r-0 text-[8.5px] text-gray-600 break-words">
+                              {mp || '—'}
+                            </td>
+                          ))}
+                        </tr>
+                      )}
+                    </thead>
+                    <tbody>
+                      {[
+                        { key: 'morning', label: '上午', rowCls: 'border-b border-gray-300', cellCls: 'bg-[#F8FAFC]' },
+                        { key: 'lunch', label: '午餐', rowCls: 'border-b border-gray-300 bg-[#FAFAFA]', cellCls: 'bg-[#F1F5F9]' },
+                        { key: 'afternoon', label: '下午', rowCls: '', cellCls: 'bg-[#F8FAFC]' },
+                      ].map((slot) => (
+                        <tr key={slot.key} className={slot.rowCls}>
+                          <td className={`p-1 text-center font-bold ${slot.cellCls} border-r border-gray-300 text-gray-700 align-middle`}>
+                            {slot.label}
+                          </td>
+                          {sortedDayKeys.map((dayNum) => {
+                            const day = displayData?.itinerary?.[dayNum];
+                            const slotEvents = (day?.events || []).filter((e) => categorizeEventSlot(e) === slot.key);
+                            return (
+                              <td key={dayNum} className="p-1.5 border-r border-gray-300 last:border-r-0 align-top space-y-1.5">
+                                {slotEvents.length > 0 ? slotEvents.map((ev, eIdx) => {
+                                  const extraNote = formatEventNote(ev);
+                                  return (
+                                    <div key={eIdx} className={`p-1.5 rounded border ${getEventBgColor(ev)} break-words`}>
+                                      <div className="text-[8.5px] font-mono font-bold text-[#003B73]">
+                                        {ev.time}{ev.endTime ? `–${ev.endTime}` : ''}
+                                      </div>
+                                      <div className="font-bold text-[#0F172A] leading-snug">{ev.title}</div>
+                                      {ev.subtitle && <div className="text-[8.5px] text-gray-600 mt-0.5 leading-tight whitespace-pre-line">{ev.subtitle}</div>}
+                                      {extraNote && <div className="text-[8px] text-gray-500 mt-0.5 leading-tight">{extraNote}</div>}
+                                    </div>
+                                  );
+                                }) : (
+                                  <div className="text-gray-300 text-[9px] text-center py-1">—</div>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
