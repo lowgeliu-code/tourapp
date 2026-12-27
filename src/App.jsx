@@ -202,6 +202,18 @@ export default function App() {
   });
   const [researchToken, setResearchToken] = useState(() => {
     try {
+      const rawHash = String(window.location.hash || '').replace(/^#/, '');
+      if (rawHash) {
+        const hp = new URLSearchParams(rawHash);
+        const rt = String(hp.get('rt') || '').trim();
+        if (rt && /^[A-Za-z0-9._-]{16,200}$/.test(rt)) {
+          localStorage.setItem('tourapp_research_token', rt);
+          hp.delete('rt');
+          const rest = hp.toString();
+          window.history.replaceState(null, '', window.location.pathname + window.location.search + (rest ? `#${rest}` : ''));
+          return rt;
+        }
+      }
       return localStorage.getItem('tourapp_research_token') || '';
     } catch {
       return '';
@@ -255,7 +267,7 @@ export default function App() {
     }
     if (!tok) {
       setShowTokenSettings(true);
-      setReportError('請先輸入研究助理存取密碼（僅保存在本機瀏覽器，不會上傳至 Firebase）。');
+      setReportError('尚未連線：請從「研究助理控制面板」點「行程助理」免密碼進入，或於上方填入存取密碼。');
       return;
     }
     const mySeq = ++reportSearchSeqRef.current;
@@ -271,7 +283,7 @@ export default function App() {
       if (mySeq !== reportSearchSeqRef.current) return;
       if (res.status === 401) {
         setShowTokenSettings(true);
-        setReportError('存取密碼驗證失敗（401），請確認是否輸入正確的控制面板密碼。');
+        setReportError('連線授權已失效（401）：請從「研究助理控制面板」重開「行程助理」自動更新授權，或確認控制面板存取密碼。');
         setReportResults([]);
         return;
       }
@@ -2831,7 +2843,10 @@ export default function App() {
 
             {showTokenSettings && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-[11px] shrink-0">
-                <div className="font-bold text-amber-800 flex items-center gap-1.5"><KeyRound size={12} className="shrink-0" /> 研究助理連線設定（僅存於本機瀏覽器，絕不上傳 Firebase）</div>
+                <div className="font-bold text-amber-800 flex items-center gap-1.5"><KeyRound size={12} className="shrink-0" /> 研究助理連線設定（建議從控制面板點「行程助理」免密碼進入）</div>
+                <div className="text-[10px] text-amber-800/85 leading-relaxed">
+                  自動授權憑證僅保存在本機瀏覽器，絕不上傳 Firebase；若手動開啟本頁，亦可在此貼上備用存取密碼。
+                </div>
                 <input
                   type="password"
                   value={researchToken}
