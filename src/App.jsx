@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
+import {
   Calendar, CheckSquare, Info, MapPin, User,
-  Bell, ExternalLink, Settings, Edit3, Save,
-  Plane, Coffee, Store, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, Star, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone, Sun, Moon, Download, Search, BookOpen, Globe, Lock
+  ExternalLink, Settings, Edit3, Save,
+  Plane, Coffee, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone, Sun, Moon, Download, Search, BookOpen, Globe, Lock, HelpCircle, Car, RotateCcw, KeyRound, CheckCircle2, AlertTriangle, Navigation, Wrench
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import { getFirestore, doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -121,6 +121,8 @@ export default function App() {
     isAdminRef.current = isAdmin;
   }, [isAdmin]);
   const [selectedDay, setSelectedDay] = useState(1);
+  const selectedDayRef = useRef(1);
+  useEffect(() => { selectedDayRef.current = selectedDay; }, [selectedDay]);
   const [appData, setAppData] = useState(defaultData);
   const [editData, setEditData] = useState(defaultData);
   const [uploadingIndex, setUploadingIndex] = useState(null);
@@ -134,7 +136,7 @@ export default function App() {
     try {
       const saved = localStorage.getItem('tourapp_theme');
       return saved === 'light' ? 'light' : 'dark';
-    } catch (e) {
+    } catch {
       return 'dark';
     }
   });
@@ -142,20 +144,49 @@ export default function App() {
     try {
       const saved = localStorage.getItem('tourapp_font_size');
       return (saved === 'lg' || saved === 'xl') ? saved : 'std';
-    } catch (e) {
+    } catch {
       return 'std';
     }
   });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeMode);
-    try { localStorage.setItem('tourapp_theme', themeMode); } catch (e) {}
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', themeMode === 'light' ? '#F6F4EF' : '#0E100E');
+    try { localStorage.setItem('tourapp_theme', themeMode); } catch { /* ignore storage error */ }
   }, [themeMode]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-font-size', fontSize);
-    try { localStorage.setItem('tourapp_font_size', fontSize); } catch (e) {}
+    try { localStorage.setItem('tourapp_font_size', fontSize); } catch { /* ignore storage error */ }
   }, [fontSize]);
+
+  const [toast, setToast] = useState(null); // { message, kind: 'info'|'success'|'error' }
+  const toastTimerRef = useRef(null);
+  const showToast = (message, kind = 'info') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message: String(message || ''), kind });
+    toastTimerRef.current = setTimeout(() => setToast(null), kind === 'error' ? 4200 : 2800);
+  };
+  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
+
+  const isSafeHttpUrl = (raw) => /^https?:\/\//i.test(String(raw || '').trim());
+  const isSafeApiBase = (raw) => {
+    const s = String(raw || '').trim();
+    return /^https:\/\/[^\s]+/i.test(s) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(s);
+  };
+  const stripUndefinedDeep = (val) => {
+    if (Array.isArray(val)) return val.map(stripUndefinedDeep);
+    if (val && typeof val === 'object') {
+      const out = {};
+      Object.keys(val).forEach((k) => {
+        if (val[k] !== undefined) out[k] = stripUndefinedDeep(val[k]);
+      });
+      return out;
+    }
+    return val;
+  };
+  const getDefaultAdminPassword = () => String(import.meta.env?.VITE_ADMIN_PASSWORD || '1234');
 
   const [modalContent, setModalContent] = useState(null);
   const [exportingDm, setExportingDm] = useState(false);
@@ -165,14 +196,14 @@ export default function App() {
   const [researchApiBase, setResearchApiBase] = useState(() => {
     try {
       return (localStorage.getItem('tourapp_research_api_base') || 'https://webex-ai-backend-us.onrender.com').replace(/\/+$/, '');
-    } catch (e) {
+    } catch {
       return 'https://webex-ai-backend-us.onrender.com';
     }
   });
   const [researchToken, setResearchToken] = useState(() => {
     try {
       return localStorage.getItem('tourapp_research_token') || '';
-    } catch (e) {
+    } catch {
       return '';
     }
   });
@@ -189,10 +220,10 @@ export default function App() {
   const reportSearchSeqRef = useRef(0);
 
   useEffect(() => {
-    try { localStorage.setItem('tourapp_research_api_base', String(researchApiBase || '').replace(/\/+$/, '')); } catch (e) {}
+    try { localStorage.setItem('tourapp_research_api_base', String(researchApiBase || '').replace(/\/+$/, '')); } catch { /* ignore */ }
   }, [researchApiBase]);
   useEffect(() => {
-    try { localStorage.setItem('tourapp_research_token', String(researchToken || '')); } catch (e) {}
+    try { localStorage.setItem('tourapp_research_token', String(researchToken || '')); } catch { /* ignore */ }
   }, [researchToken]);
 
   const isVisitOrBoothEvent = (ev) => {
@@ -202,13 +233,13 @@ export default function App() {
   };
 
   const inferIsoDateFromTour = (tourEventDate, dayDate) => {
-    const dMatch = String(dayDate || '').match(/(\d{1,2})\s*[\/\-月]\s*(\d{1,2})/);
+    const dMatch = String(dayDate || '').match(/(\d{1,2})\s*[/\-月]\s*(\d{1,2})/);
     if (!dMatch) return '';
     const dMo = Number(dMatch[1]);
     const dDay = Number(dMatch[2]);
     const yMatch = String(tourEventDate || '').match(/(20\d{2})/);
     let year = yMatch ? Number(yMatch[1]) : new Date().getFullYear();
-    const smMatch = String(tourEventDate || '').match(/20\d{2}[.\-\/](\d{1,2})/);
+    const smMatch = String(tourEventDate || '').match(/20\d{2}[.\-/](\d{1,2})/);
     if (smMatch && Number(smMatch[1]) === 12 && dMo === 1) year += 1;
     if (dMo < 1 || dMo > 12 || dDay < 1 || dDay > 31) return '';
     return `${String(year).padStart(4, '0')}-${String(dMo).padStart(2, '0')}-${String(dDay).padStart(2, '0')}`;
@@ -217,8 +248,9 @@ export default function App() {
   const runReportSearch = async (queryText, tokenOverride) => {
     const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
     const tok = String(tokenOverride !== undefined ? tokenOverride : researchToken || '').trim();
-    if (!base) {
-      setReportError('請先設定研究助理後端網址。');
+    if (!base || !isSafeApiBase(base)) {
+      setShowTokenSettings(true);
+      setReportError('請填入有效的後端網址（須為 https:// 或本機 localhost）。');
       return;
     }
     if (!tok) {
@@ -281,7 +313,7 @@ export default function App() {
     if (!reportModal) return;
     const picked = reportResults.filter((it) => reportSelectedIds.includes(it.id));
     if (!picked.length) {
-      alert('請先勾選至少一篇要匯入的報告。');
+      showToast('請先勾選至少一篇要匯入的報告', 'error');
       return;
     }
     const { day, idx } = reportModal;
@@ -319,7 +351,7 @@ export default function App() {
       };
     });
     setReportModal(null);
-    alert(`✅ 已匯入 ${picked.length} 篇報告至本參訪站！記得點右上角「儲存並同步雲端」保存。`);
+    showToast(`已匯入 ${picked.length} 篇報告至本參訪站，請記得儲存同步`, 'success');
   };
 
   const openCalendarSyncPrompt = (day, idx, ev) => {
@@ -338,10 +370,14 @@ export default function App() {
     const { day, idx, ev, dateIso } = calSyncPrompt;
     const cleanDate = String(dateIso || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
-      alert('請填寫正確的 YYYY-MM-DD 日期再發布至近期行程。');
+      showToast('請填寫正確的 YYYY-MM-DD 日期', 'error');
       return;
     }
     const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+    if (!isSafeApiBase(base)) {
+      showToast('後端網址無效，須為 https:// 或本機 localhost', 'error');
+      return;
+    }
     const tok = String(researchToken || '').trim();
     const busyK = `${day}_${idx}`;
     setCalSyncBusyKey(busyK);
@@ -357,7 +393,7 @@ export default function App() {
           company: ev?.title || '',
           subtitle: ev?.subtitle || '',
           note: ev?.note || '',
-          map_url: ev?.mapUrl || '',
+          map_url: isSafeHttpUrl(ev?.mapUrl) ? ev.mapUrl : '',
           research_point: ev?.showResearch ? (ev?.researchPoint || '') : '',
           event_date: cleanDate,
           start_time: ev?.time || '09:00',
@@ -366,15 +402,15 @@ export default function App() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || data.status !== 'ok') {
-        alert(`⚠️ 同步失敗：${(data && data.message) || `HTTP ${res.status}`}`);
+        showToast(`同步失敗：${(data && data.message) || `HTTP ${res.status}`}`, 'error');
         return;
       }
       handleEventChange(day, idx, 'calendarEventId', data.event_id);
       handleEventChange(day, idx, 'calendarEventDate', cleanDate);
       setCalSyncPrompt(null);
-      alert('✅ 已選擇性發布至「近期行程」！請記得點「儲存並同步雲端」保留同步標記。');
+      showToast('已選擇性發布至「近期行程」，記得儲存並同步雲端', 'success');
     } catch (err) {
-      alert(`⚠️ 同步連線異常：${err.message || err}`);
+      showToast(`同步連線異常：${err.message || err}`, 'error');
     } finally {
       setCalSyncBusyKey('');
     }
@@ -385,9 +421,13 @@ export default function App() {
     if (!calId) return;
     if (!window.confirm('確定要將此參訪站從「近期行程」撤回，恢復為僅私下可見？')) return;
     const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+    if (!isSafeApiBase(base)) {
+      showToast('後端網址無效，須為 https:// 或本機 localhost', 'error');
+      return;
+    }
     const tok = String(researchToken || '').trim();
     if (!tok) {
-      alert('請先在「匯入報告」視窗設定研究助理存取密碼。');
+      showToast('請先在「匯入報告」視窗設定研究助理存取密碼', 'error');
       return;
     }
     const busyK = `${day}_${idx}`;
@@ -399,14 +439,14 @@ export default function App() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || data.status !== 'ok') {
-        alert(`⚠️ 撤回失敗：${(data && data.message) || `HTTP ${res.status}`}`);
+        showToast(`撤回失敗：${(data && data.message) || `HTTP ${res.status}`}`, 'error');
         return;
       }
       handleEventChange(day, idx, 'calendarEventId', '');
       handleEventChange(day, idx, 'calendarEventDate', '');
-      alert('✅ 已從「近期行程」撤回，恢復為私下行程！記得點「儲存並同步雲端」。');
+      showToast('已從「近期行程」撤回，恢復為私下行程', 'success');
     } catch (err) {
-      alert(`⚠️ 撤回連線異常：${err.message || err}`);
+      showToast(`撤回連線異常：${err.message || err}`, 'error');
     } finally {
       setCalSyncBusyKey('');
     }
@@ -898,7 +938,7 @@ export default function App() {
       }
     } catch (err) {
       console.error('匯出 DM 失敗：', err);
-      alert(`匯出 DM 時發生錯誤：${err.message || err}`);
+      showToast(`匯出 DM 失敗：${err.message || err}`, 'error');
     } finally {
       setExportingDm(false);
     }
@@ -909,16 +949,26 @@ export default function App() {
   const [passwordInput, setPasswordInput] = useState("");
 
   useEffect(() => {
-    if (modalContent || showMatrixModal) {
+    if (modalContent || showMatrixModal || reportModal || calSyncPrompt || showPasswordModal) {
       const originalStyle = window.getComputedStyle(document.body).overflow;
       document.body.style.overflow = 'hidden';
       document.body.style.touchAction = 'none';
+      const onKeyDown = (ev) => {
+        if (ev.key !== 'Escape') return;
+        if (showPasswordModal) setShowPasswordModal(false);
+        else if (calSyncPrompt) setCalSyncPrompt(null);
+        else if (reportModal) setReportModal(null);
+        else if (modalContent) setModalContent(null);
+        else if (showMatrixModal) setShowMatrixModal(false);
+      };
+      window.addEventListener('keydown', onKeyDown);
       return () => {
+        window.removeEventListener('keydown', onKeyDown);
         document.body.style.overflow = originalStyle;
         document.body.style.touchAction = 'auto';
       };
     }
-  }, [modalContent, showMatrixModal]);
+  }, [modalContent, showMatrixModal, reportModal, calSyncPrompt, showPasswordModal]);
 
   useEffect(() => {
     const indexDocRef = doc(db, 'tourConfig', 'tourList');
@@ -950,6 +1000,10 @@ export default function App() {
         if (!isAdminRef.current) {
           setEditData(mergedData);
         }
+        const availDays = Object.keys(mergedData?.itinerary || {}).map(Number).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b);
+        if (availDays.length > 0 && !mergedData?.itinerary?.[selectedDayRef.current]) {
+          setSelectedDay(availDays[0]);
+        }
       } else {
         const initialData = {
           ...defaultData,
@@ -961,8 +1015,25 @@ export default function App() {
     return () => unsubscribe();
   }, [currentTourId]);
 
+  const isDirty = isAdmin && JSON.stringify(editData) !== JSON.stringify(appData);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
+
   const handleSwitchTour = (newTourId) => {
+    if (newTourId === currentTourId) return;
+    if (isDirty && !window.confirm('目前有尚未儲存的變更，確定要切換行程並放棄編輯嗎？')) {
+      return;
+    }
     setCurrentTourId(newTourId);
+    setSelectedDay(1);
     const url = new URL(window.location);
     if (newTourId === 'default') {
       url.searchParams.delete('tour');
@@ -973,18 +1044,20 @@ export default function App() {
   };
 
   const handleCreateNewTour = async () => {
+    if (isDirty && !window.confirm('目前有尚未儲存的變更，確定要建立並切換至新行程？')) return;
     const newId = prompt("請輸入新行程專屬代碼（限英文與數字，例如：ces-2027）：");
     if (!newId) return;
 
     const cleanId = newId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
     if (!cleanId) {
-      alert("請輸入有效的英文/數字代碼！");
+      showToast('請輸入有效的英文／數字代碼', 'error');
       return;
     }
 
-    if (availableTours.includes(cleanId)) {
-      alert("此行程代碼已存在，為您切換至該行程。");
-      handleSwitchTour(cleanId);
+    if (availableTours.includes(cleanId) || cleanId === 'default') {
+      showToast('此行程代碼已存在，已切換至該行程', 'info');
+      setCurrentTourId(cleanId);
+      setSelectedDay(1);
       return;
     }
 
@@ -1001,18 +1074,27 @@ export default function App() {
       const updatedList = Array.from(new Set([...availableTours, cleanId]));
       await setDoc(doc(db, 'tourConfig', 'tourList'), { list: updatedList });
 
-      handleSwitchTour(cleanId);
-      alert(`✅ 行程「${cleanId}」建立成功並已切換！`);
+      setCurrentTourId(cleanId);
+      setSelectedDay(1);
+      const url = new URL(window.location);
+      url.searchParams.set('tour', cleanId);
+      window.history.pushState({}, '', url);
+      showToast(`行程「${cleanId}」建立成功並已切換`, 'success');
     } catch (e) {
       console.error(e);
-      alert("建立失敗，請檢查網路連線。");
+      showToast('建立失敗，請檢查網路連線', 'error');
     }
   };
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      showToast('已複製本行程專屬連結', 'success');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt('請複製以下連結：', window.location.href);
+    }
   };
 
   const [userChecklist, setUserChecklist] = useState({});
@@ -1021,7 +1103,7 @@ export default function App() {
     try {
       const saved = localStorage.getItem(`tour_checklist_${currentTourId}`);
       setUserChecklist(saved ? JSON.parse(saved) : {});
-    } catch (e) {
+    } catch {
       setUserChecklist({});
     }
   }, [currentTourId]);
@@ -1029,24 +1111,41 @@ export default function App() {
   const toggleCheck = (id) => {
     setUserChecklist(prev => {
       const next = { ...prev, [id]: !prev[id] };
-      localStorage.setItem(`tour_checklist_${currentTourId}`, JSON.stringify(next));
+      try { localStorage.setItem(`tour_checklist_${currentTourId}`, JSON.stringify(next)); } catch { /* ignore */ }
       return next;
     });
   };
 
+  const resetUserChecklist = () => {
+    if (!window.confirm('確定要清除本裝置的所有裝備勾選紀錄？')) return;
+    setUserChecklist({});
+    try { localStorage.removeItem(`tour_checklist_${currentTourId}`); } catch { /* ignore */ }
+    showToast('已重置裝備勾選狀態', 'info');
+  };
+
   const handleSaveToCloud = async () => {
     try {
+      if (!editData || typeof editData.itinerary !== 'object') {
+        showToast('行程資料異常，已中止寫入', 'error');
+        return;
+      }
       const docPath = currentTourId === 'default' ? ['tourConfig', 'mainContent'] : ['tours', currentTourId];
-      await setDoc(doc(db, docPath[0], docPath[1]), editData);
+      const cleaned = stripUndefinedDeep(editData);
+      await setDoc(doc(db, docPath[0], docPath[1]), cleaned);
+      setAppData(cleaned);
       setIsAdmin(false);
-      alert(`【Institutional System】「${currentTourId}」行程數據已成功同步至全體終端。`);
-    } catch (error) {
-      alert('更新失敗，請檢查網路連線。');
+      showToast(`「${currentTourId}」已成功同步至全體終端`, 'success');
+    } catch (err) {
+      showToast(`更新失敗：${err?.message || '請檢查網路連線'}`, 'error');
     }
   };
 
   const handleAdminLogin = () => {
     if (isAdmin) {
+      if (isDirty && !window.confirm('目前有尚未儲存的變更，確定要退出管理模式並捨棄變更嗎？')) {
+        return;
+      }
+      setEditData(appData);
       setIsAdmin(false);
       return;
     }
@@ -1056,14 +1155,14 @@ export default function App() {
 
   const handleConfirmAdminPassword = (e) => {
     if (e) e.preventDefault();
-    if (passwordInput === "1234") {
+    if (passwordInput === getDefaultAdminPassword()) {
       setEditData(appData);
       setIsAdmin(true);
       setShowPasswordModal(false);
       setPasswordInput("");
-      alert("✅ 權限解鎖：管理員模式已啟用");
+      showToast('已啟用管理員編輯模式', 'success');
     } else {
-      alert("❌ 密碼錯誤");
+      showToast('密碼錯誤，請重新輸入', 'error');
     }
   };
 
@@ -1075,7 +1174,7 @@ export default function App() {
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
       triggerFileDownload(blob, `${safeTitle}_行程備份_${stamp}.json`);
     } catch (err) {
-      alert(`匯出備份失敗：${err.message || err}`);
+      showToast(`匯出備份失敗：${err.message || err}`, 'error');
     }
   };
 
@@ -1086,21 +1185,31 @@ export default function App() {
     reader.onload = (ev) => {
       try {
         const parsed = JSON.parse(String(ev.target?.result || '{}'));
-        if (!parsed || typeof parsed !== 'object' || !parsed.itinerary) {
-          alert('❌ 檔案格式不正確，請選擇由本系統匯出的行程備份 JSON 檔。');
+        if (!parsed || typeof parsed !== 'object' || !parsed.itinerary || typeof parsed.itinerary !== 'object') {
+          showToast('檔案格式不正確，請選擇本系統匯出的 JSON 備份檔', 'error');
           return;
         }
+        const safeItin = {};
+        Object.keys(parsed.itinerary).forEach((k) => {
+          const dObj = parsed.itinerary[k];
+          if (dObj && typeof dObj === 'object') {
+            safeItin[k] = { ...dObj, events: Array.isArray(dObj.events) ? dObj.events : [] };
+          }
+        });
         const merged = {
           ...defaultData,
           ...parsed,
+          itinerary: Object.keys(safeItin).length > 0 ? safeItin : defaultData.itinerary,
           infoCards: (Array.isArray(parsed.infoCards) && parsed.infoCards.length > 0)
             ? parsed.infoCards
             : defaultData.infoCards
         };
+        const firstDay = Object.keys(merged.itinerary).map(Number).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b)[0] || 1;
         setEditData(merged);
-        alert('✅ 已載入備份資料至編輯區！確認無誤後請點「儲存並同步雲端」完成還原。');
+        setSelectedDay(firstDay);
+        showToast('已載入備份至編輯區，確認後請儲存並同步雲端', 'success');
       } catch (err) {
-        alert(`❌ 解析 JSON 失敗：${err.message || err}`);
+        showToast(`解析 JSON 失敗：${err.message || err}`, 'error');
       }
     };
     reader.readAsText(file, 'utf-8');
@@ -1196,8 +1305,17 @@ export default function App() {
   };
 
   const handleFileUpload = async (day, eventIndex, e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (!String(file.type || '').startsWith('image/')) {
+      showToast('請選擇圖片檔案（JPG / PNG / WebP）', 'error');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      showToast('圖片過大（上限 15MB），請壓縮後再上傳', 'error');
+      return;
+    }
 
     try {
       setUploadingIndex(eventIndex);
@@ -1213,10 +1331,10 @@ export default function App() {
           itinerary: { ...prev.itinerary, [day]: { ...prev.itinerary[day], events: updatedEvents } }
         };
       });
-      alert(`✅ 圖片「${file.name}」已成功載入並完成優化！`);
+      showToast(`圖片「${file.name}」已載入並最佳化`, 'success');
     } catch (err) {
       console.error(err);
-      alert('圖片處理失敗，請挑選其他格式的圖片（建議使用 JPG 或 PNG）。');
+      showToast('圖片處理失敗，請改選 JPG 或 PNG', 'error');
     } finally {
       setUploadingIndex(null);
     }
@@ -1290,19 +1408,19 @@ export default function App() {
         if (parts.length === 2) {
           let h = parseInt(parts[0], 10);
           let m = parseInt(parts[1], 10) + 30;
-          if (m >= 60) {
-            h += 1;
-            m -= 60;
-          }
-          if (h >= 24) h = 23;
-          const startHStr = String(h).padStart(2, '0');
-          const startMStr = String(m).padStart(2, '0');
-          newStartTime = `${startHStr}:${startMStr}`;
+          if (!Number.isNaN(h) && !Number.isNaN(m)) {
+            if (m >= 60) {
+              h += 1;
+              m -= 60;
+            }
+            if (h >= 24) { h = 23; m = 0; }
+            const startHStr = String(h).padStart(2, '0');
+            const startMStr = String(m).padStart(2, '0');
+            newStartTime = `${startHStr}:${startMStr}`;
 
-          let endH = h + 1;
-          if (endH >= 24) endH = 23;
-          const endHStr = String(endH).padStart(2, '0');
-          newEndTime = `${endHStr}:${startMStr}`;
+            const endTotal = Math.min(h * 60 + m + 60, 23 * 60 + 59);
+            newEndTime = `${String(Math.floor(endTotal / 60)).padStart(2, '0')}:${String(endTotal % 60).padStart(2, '0')}`;
+          }
         }
       }
 
@@ -1364,7 +1482,7 @@ export default function App() {
 
   const removeDay = (dayNum) => {
     if (dayNum === 1) {
-      alert("基底 DAY 1 無法移除");
+      showToast('基底 DAY 1 無法移除', 'error');
       return;
     }
     if (window.confirm(`確定要刪除 DAY ${dayNum} 及其所有活動？`)) {
@@ -1483,32 +1601,37 @@ export default function App() {
   const getInfoCardIcon = (type) => {
     switch(type) {
       case 'user': return <User size={20} />;
-      case 'car': return <Hotel size={20} />;
+      case 'car': return <Car size={20} />;
       case 'gift': return <Gift size={20} />;
       case 'phone': return <PhoneCall size={20} />;
       default: return <Info size={20} />;
     }
   };
 
-  const displayData = isAdmin ? editData : appData;
-  const currentDay = displayData?.itinerary?.[selectedDay] || displayData?.itinerary?.[1] || { title: "", events: [] };
+  const getEventAccentClass = (ev) => {
+    const ic = ev?.icon || 'activity';
+    if (['plane', 'coffee', 'hotel'].includes(ic)) return 'tour-ev-card-trip';
+    if (ic === 'guide') return 'tour-ev-card-guide';
+    return 'tour-ev-card-visit';
+  };
 
+  const displayData = isAdmin ? editData : appData;
   const sortedDayKeys = Object.keys(displayData?.itinerary || {})
     .map(Number)
+    .filter((n) => !Number.isNaN(n))
     .sort((a, b) => a - b);
+  const effectiveSelectedDay = displayData?.itinerary?.[selectedDay] ? selectedDay : (sortedDayKeys[0] || 1);
+  const currentDay = displayData?.itinerary?.[effectiveSelectedDay] || { title: "", events: [] };
 
   const categorizeEventSlot = (ev) => {
-    const timeStr = ev.time || "00:00";
-    const [h, m] = timeStr.split(':').map(Number);
-    const totalMin = h * 60 + (m || 0);
-
-    if (ev.icon === 'coffee' || (totalMin >= 11 * 60 + 15 && totalMin <= 13 * 60)) {
-      return 'lunch';
-    } else if (totalMin < 11 * 60 + 15) {
-      return 'morning';
-    } else {
-      return 'afternoon';
-    }
+    if (ev?.icon === 'coffee') return 'lunch';
+    const timeStr = String(ev?.time || '').trim();
+    const parts = timeStr.split(':').map(Number);
+    if (parts.length < 2 || Number.isNaN(parts[0])) return 'morning';
+    const totalMin = parts[0] * 60 + (Number.isNaN(parts[1]) ? 0 : parts[1]);
+    if (totalMin >= 11 * 60 + 15 && totalMin <= 13 * 60) return 'lunch';
+    if (totalMin < 11 * 60 + 15) return 'morning';
+    return 'afternoon';
   };
 
   const getEventBgColor = (ev) => {
@@ -1560,7 +1683,7 @@ export default function App() {
                 {isAdmin && (
                   <div className="bg-white border-2 border-[#2563EB] p-4 rounded-lg shadow-sm space-y-3 font-mono mb-4 lg:mb-0">
                     <div className="text-xs font-bold text-[#1E293B] border-b border-gray-200 pb-2 flex items-center justify-between gap-2">
-                      <span className="flex items-center"><Edit3 size={15} className="mr-1.5 text-[#2563EB] shrink-0" /> 展會基本設定</span>
+                      <span className="flex items-center gap-1.5"><Edit3 size={15} className="text-[#2563EB] shrink-0" /> 展會基本設定</span>
                       <span className="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-bold truncate">{currentTourId}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -1598,7 +1721,7 @@ export default function App() {
                     <div className="space-y-1.5 max-h-[46vh] overflow-y-auto pr-0.5">
                       {sortedDayKeys.map((dayNum) => {
                         const dayInfo = displayData?.itinerary?.[dayNum] || {};
-                        const isSelected = selectedDay === dayNum;
+                        const isSelected = effectiveSelectedDay === dayNum;
                         const evCount = (dayInfo?.events || []).length;
                         return (
                           <div
@@ -1675,16 +1798,16 @@ export default function App() {
                   </div>
                   {isAdmin && (
                     <button
-                      onClick={() => addEvent(selectedDay)}
+                      onClick={() => addEvent(effectiveSelectedDay)}
                       className={`hidden ${d('lg:inline-flex')} items-center text-xs font-bold text-white bg-[#2563EB] hover:bg-[#1D4ED8] px-3.5 py-2 rounded-lg shadow-sm font-mono transition-colors`}
                     >
-                      <PlusCircle size={15} className="mr-1.5" /> 新增 DAY {selectedDay} 活動
+                      <PlusCircle size={15} className="mr-1.5" /> 新增 DAY {effectiveSelectedDay} 活動
                     </button>
                   )}
                 </div>
 
-                <p className="text-[11px] text-gray-500 mb-4 font-mono">
-                  {isAdmin ? "🔧 管理員模式：電腦版已展開為左右雙欄表單，可直接編輯各欄位並用箭頭調整順序。" : "點擊日期檢視當日詳細參訪與會議安排。"}
+                <p className="text-[11px] text-gray-500 mb-4 font-mono inline-flex items-center gap-1.5">
+                  {isAdmin ? <><Wrench size={12} className="shrink-0 text-[#2563EB]" /> 管理員模式：電腦版已展開為雙欄表單，可直接編輯各欄位並調整順序。</> : "點擊日期檢視當日詳細參訪與會議安排。"}
                 </p>
 
                 {/* 手機版（或手機預覽）水平日期列 */}
@@ -1696,7 +1819,7 @@ export default function App() {
                         <button 
                           onClick={() => setSelectedDay(dayNum)} 
                           className={`flex flex-col items-center py-1 px-2.5 rounded transition-all font-mono focus:outline-none focus:ring-0 shrink-0 ${
-                            selectedDay === dayNum ? 'bg-[#1E293B] text-white shadow' : 'text-[#475569] hover:text-[#0F172A] bg-white border border-gray-200'
+                            effectiveSelectedDay === dayNum ? 'bg-[#1E293B] text-white shadow' : 'text-[#475569] hover:text-[#0F172A] bg-white border border-gray-200'
                           }`}
                         >
                           <span className="text-[8px] opacity-80">D-{dayNum}</span>
@@ -1721,7 +1844,7 @@ export default function App() {
                           )}
                         </button>
                         {isAdmin && dayNum !== 1 && (
-                          <button onClick={() => removeDay(dayNum)} className="absolute -top-1 -right-1 bg-red-600 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity shadow">
+                          <button onClick={() => removeDay(dayNum)} aria-label={`刪除 DAY ${dayNum}`} className="absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-full p-1 opacity-95 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity shadow">
                             <Trash2 size={9} />
                           </button>
                         )}
@@ -1740,7 +1863,7 @@ export default function App() {
                 {/* 當日主題標題列 */}
                 <div className={`tour-day-header text-center ${d('lg:text-left lg:flex lg:items-center lg:gap-3 lg:bg-white lg:border lg:border-[#CBD5E1] lg:rounded-lg lg:px-4 lg:py-3')} border-b border-[#CBD5E1] pb-4 mb-5`}>
                   <span className="bg-[#1E293B] text-white font-mono text-[10px] font-bold px-2.5 py-1 rounded mb-1.5 lg:mb-0 inline-block tracking-wider shrink-0">
-                    DAY {selectedDay} · {currentDay?.date} ({currentDay?.weekday})
+                    DAY {effectiveSelectedDay} · {currentDay?.date} ({currentDay?.weekday})
                   </span>
                   {isAdmin ? (
                     <input
@@ -1748,7 +1871,7 @@ export default function App() {
                       value={currentDay?.title || ""}
                       onChange={(e) => {
                         const newItin = {...editData.itinerary};
-                        newItin[selectedDay] = { ...newItin[selectedDay], title: e.target.value };
+                        newItin[effectiveSelectedDay] = { ...newItin[effectiveSelectedDay], title: e.target.value };
                         setEditData({...editData, itinerary: newItin});
                       }}
                       placeholder="輸入當日行程主題"
@@ -1771,8 +1894,8 @@ export default function App() {
                         <div className={`w-14 ${d('lg:w-20')} shrink-0 text-right pr-2.5 pt-3`}>
                           {isAdmin ? (
                             <div className="space-y-1">
-                              <input className="w-full text-right text-xs font-black text-[#0F172A] border border-gray-300 rounded px-1.5 py-0.5 bg-white" value={ev?.time || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'time', e.target.value)} placeholder="09:00" />
-                              <input className="w-full text-right text-[10px] text-gray-500 border border-gray-300 rounded px-1.5 py-0.5 bg-white" value={ev?.endTime || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'endTime', e.target.value)} placeholder="結束" />
+                              <input className="w-full text-right text-xs font-black text-[#0F172A] border border-gray-300 rounded px-1.5 py-0.5 bg-white" value={ev?.time || ""} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'time', e.target.value)} placeholder="09:00" />
+                              <input className="w-full text-right text-[10px] text-gray-500 border border-gray-300 rounded px-1.5 py-0.5 bg-white" value={ev?.endTime || ""} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'endTime', e.target.value)} placeholder="結束" />
                             </div>
                           ) : (
                             <>
@@ -1788,27 +1911,27 @@ export default function App() {
                         </div>
                         
                         {/* 活動卡片主體 */}
-                        <div className={`flex-1 min-w-0 ml-2.5 bg-white border ${isAdmin ? 'border-[#2563EB] shadow-md' : 'border-[#CBD5E1] shadow-sm'} rounded-lg p-3.5 ${d('lg:p-4')} relative`}>
+                        <div className={`flex-1 min-w-0 ml-2.5 bg-white border ${isAdmin ? 'border-[#2563EB] shadow-md' : `border-[#CBD5E1] shadow-sm tour-ev-card ${getEventAccentClass(ev)}`} rounded-lg p-3.5 ${d('lg:p-4')} relative`}>
                           {isAdmin ? (
                             /* ===== 管理員編輯模式：頂部工具列 + 電腦版左右雙欄 ===== */
                             <div className="space-y-3">
                               <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-200">
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <span className="text-[10px] font-black bg-[#1E293B] text-white px-2 py-0.5 rounded">#{idx + 1}</span>
-                                  <select className="bg-[#F1F5F9] border border-gray-300 rounded px-2 py-1 text-xs font-bold text-[#1E293B] focus:outline-none focus:border-[#2563EB] font-mono" value={ev?.icon || "activity"} onChange={(e) => handleEventChange(selectedDay, idx, 'icon', e.target.value)}>
-                                    <option value="activity">📅 活動 / 拜訪</option>
-                                    <option value="pin">📍 地標 / 集合</option>
-                                    <option value="coffee">☕ 餐飲</option>
-                                    <option value="hotel">🏨 飯店</option>
-                                    <option value="plane">✈️ 班機</option>
-                                    <option value="guide">🚩 導覽 / 展會</option>
+                                  <select className="bg-[#F1F5F9] border border-gray-300 rounded px-2 py-1 text-xs font-bold text-[#1E293B] focus:outline-none focus:border-[#2563EB] font-mono" value={ev?.icon || "activity"} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'icon', e.target.value)}>
+                                    <option value="activity">活動 / 拜訪</option>
+                                    <option value="pin">地標 / 集合</option>
+                                    <option value="coffee">餐飲</option>
+                                    <option value="hotel">飯店</option>
+                                    <option value="plane">班機</option>
+                                    <option value="guide">導覽 / 展會</option>
                                   </select>
                                   {isVisitOrBoothEvent(ev) && (
                                     ev?.calendarEventId ? (
                                       <button
                                         type="button"
-                                        disabled={calSyncBusyKey === `${selectedDay}_${idx}`}
-                                        onClick={() => unsyncStopFromCalendar(selectedDay, idx, ev)}
+                                        disabled={calSyncBusyKey === `${effectiveSelectedDay}_${idx}`}
+                                        onClick={() => unsyncStopFromCalendar(effectiveSelectedDay, idx, ev)}
                                         title={`已同步至近期行程（${ev.calendarEventDate || ''}），點擊撤回為私下行程`}
                                         className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded border border-emerald-400 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                                       >
@@ -1817,8 +1940,8 @@ export default function App() {
                                     ) : (
                                       <button
                                         type="button"
-                                        disabled={calSyncBusyKey === `${selectedDay}_${idx}`}
-                                        onClick={() => openCalendarSyncPrompt(selectedDay, idx, ev)}
+                                        disabled={calSyncBusyKey === `${effectiveSelectedDay}_${idx}`}
+                                        onClick={() => openCalendarSyncPrompt(effectiveSelectedDay, idx, ev)}
                                         title="預設僅私下可見；點擊可選擇性發布這站至研究助理「近期行程」"
                                         className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded border border-gray-300 bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-[#2563EB] hover:border-blue-300 disabled:opacity-50"
                                       >
@@ -1829,14 +1952,14 @@ export default function App() {
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <div className="flex bg-gray-100 rounded border border-gray-300 overflow-hidden">
-                                    <button onClick={() => moveEvent(selectedDay, idx, 'up')} disabled={idx === 0} title="往上移" className="p-1.5 hover:bg-gray-200 text-gray-700 disabled:opacity-30 border-r border-gray-300">
+                                    <button onClick={() => moveEvent(effectiveSelectedDay, idx, 'up')} disabled={idx === 0 || !!calSyncBusyKey} title="往上移" className="p-1.5 hover:bg-gray-200 text-gray-700 disabled:opacity-30 border-r border-gray-300">
                                       <ArrowUp size={13} />
                                     </button>
-                                    <button onClick={() => moveEvent(selectedDay, idx, 'down')} disabled={idx === currentDay.events.length - 1} title="往下移" className="p-1.5 hover:bg-gray-200 text-gray-700 disabled:opacity-30">
+                                    <button onClick={() => moveEvent(effectiveSelectedDay, idx, 'down')} disabled={idx === currentDay.events.length - 1 || !!calSyncBusyKey} title="往下移" className="p-1.5 hover:bg-gray-200 text-gray-700 disabled:opacity-30">
                                       <ArrowDown size={13} />
                                     </button>
                                   </div>
-                                  <button onClick={() => removeEvent(selectedDay, idx)} title="刪除此活動" className="text-red-600 hover:text-red-800 hover:bg-red-100 p-1.5 bg-red-50 rounded border border-red-200">
+                                  <button onClick={() => removeEvent(effectiveSelectedDay, idx)} disabled={!!calSyncBusyKey} title="刪除此活動" className="text-red-600 hover:text-red-800 hover:bg-red-100 p-1.5 bg-red-50 rounded border border-red-200 disabled:opacity-40">
                                     <Trash2 size={13} />
                                   </button>
                                 </div>
@@ -1847,7 +1970,7 @@ export default function App() {
                                 <div className={`${d('lg:col-span-6')} space-y-2.5`}>
                                   <div>
                                     <label className="text-[10px] font-bold text-gray-500 block mb-0.5">主標題 (公司 / 參訪名稱)</label>
-                                    <input className="w-full font-bold text-[#0F172A] border border-gray-300 rounded bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none px-2 py-1.5 text-xs" value={ev?.title || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'title', e.target.value)} placeholder="主標題 (公司/參訪名稱)" />
+                                    <input className="w-full font-bold text-[#0F172A] border border-gray-300 rounded bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none px-2 py-1.5 text-xs" value={ev?.title || ""} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'title', e.target.value)} placeholder="主標題 (公司/參訪名稱)" />
                                   </div>
                                   <div>
                                     <label className="text-[10px] font-bold text-gray-500 block mb-0.5">副標題 / 接洽窗口 (可按 Enter 換行)</label>
@@ -1855,17 +1978,17 @@ export default function App() {
                                       className="w-full text-xs text-gray-700 border border-gray-300 rounded bg-[#F8FAFC] p-2 focus:bg-white focus:border-[#2563EB] focus:outline-none" 
                                       rows="3"
                                       value={ev?.subtitle || ""} 
-                                      onChange={(e) => handleEventChange(selectedDay, idx, 'subtitle', e.target.value)} 
+                                      onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'subtitle', e.target.value)} 
                                       placeholder="副標題 (可直接按 Enter 換行，例如接洽窗口與職稱)" 
                                     />
                                   </div>
                                   <div>
                                     <label className="text-[10px] font-bold text-gray-500 block mb-0.5">地址或備註</label>
-                                    <input className="w-full text-xs text-gray-700 border border-gray-300 rounded bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none px-2 py-1.5" value={ev?.note || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'note', e.target.value)} placeholder="地址或備註" />
+                                    <input className="w-full text-xs text-gray-700 border border-gray-300 rounded bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none px-2 py-1.5" value={ev?.note || ""} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'note', e.target.value)} placeholder="地址或備註" />
                                   </div>
                                   <div>
                                     <label className="text-[10px] font-bold text-gray-500 block mb-0.5">Google Maps 連結</label>
-                                    <input className="w-full text-xs border border-gray-300 rounded px-2 py-1.5 bg-white focus:border-[#2563EB] focus:outline-none" value={ev?.mapUrl || ""} onChange={(e) => handleEventChange(selectedDay, idx, 'mapUrl', e.target.value)} placeholder="https://maps.app.goo.gl/..." />
+                                    <input className="w-full text-xs border border-gray-300 rounded px-2 py-1.5 bg-white focus:border-[#2563EB] focus:outline-none" value={ev?.mapUrl || ""} onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'mapUrl', e.target.value)} placeholder="https://maps.app.goo.gl/..." />
                                   </div>
                                 </div>
 
@@ -1879,28 +2002,28 @@ export default function App() {
                                         <input 
                                           className="w-1/3 text-[11px] border border-gray-300 rounded px-2 py-1 bg-white font-bold" 
                                           value={att?.name || ""} 
-                                          onChange={(e) => handleAttachmentChange(selectedDay, idx, attIdx, 'name', e.target.value)} 
+                                          onChange={(e) => handleAttachmentChange(effectiveSelectedDay, idx, attIdx, 'name', e.target.value)} 
                                           placeholder="名稱 (如手冊)" 
                                         />
                                         <input 
                                           className="flex-1 text-[11px] border border-gray-300 rounded px-2 py-1 bg-white" 
                                           value={att?.url || ""} 
-                                          onChange={(e) => handleAttachmentChange(selectedDay, idx, attIdx, 'url', e.target.value)} 
+                                          onChange={(e) => handleAttachmentChange(effectiveSelectedDay, idx, attIdx, 'url', e.target.value)} 
                                           placeholder="網址" 
                                         />
-                                        <button onClick={() => removeAttachment(selectedDay, idx, attIdx)} className="text-red-600 p-1 bg-red-50 hover:bg-red-100 rounded">
+                                        <button onClick={() => removeAttachment(effectiveSelectedDay, idx, attIdx)} className="text-red-600 p-1 bg-red-50 hover:bg-red-100 rounded">
                                           <Trash2 size={12} />
                                         </button>
                                       </div>
                                     ))}
                                     <div className="flex flex-wrap items-center gap-1.5">
-                                      <button onClick={() => addAttachment(selectedDay, idx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded border border-blue-200 border-dashed">
+                                      <button onClick={() => addAttachment(effectiveSelectedDay, idx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded border border-blue-200 border-dashed">
                                         + 新增附件
                                       </button>
                                       {isVisitOrBoothEvent(ev) && (
                                         <button
                                           type="button"
-                                          onClick={() => openImportReportModal(selectedDay, idx, ev)}
+                                          onClick={() => openImportReportModal(effectiveSelectedDay, idx, ev)}
                                           className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 px-2.5 py-1 rounded shadow-sm transition-colors"
                                         >
                                           <BookOpen size={11} /> 匯入報告
@@ -1914,8 +2037,8 @@ export default function App() {
                                     <div className="text-[10px] font-bold text-[#2563EB]">路線圖 / 照片：</div>
                                     {(ev?.files || []).map((file, fIdx) => (
                                       <div key={fIdx} className="flex items-center justify-between bg-gray-50 border rounded px-2 py-1 text-[11px]">
-                                        <span className="font-bold truncate max-w-[240px]">🖼️ {file.name}</span>
-                                        <button onClick={() => removeFile(selectedDay, idx, fIdx)} className="text-red-600 p-0.5 bg-red-50 rounded">
+                                        <span className="font-bold truncate max-w-[240px] inline-flex items-center gap-1.5"><ImageIcon size={12} className="shrink-0 text-[#2563EB]" />{file.name}</span>
+                                        <button onClick={() => removeFile(effectiveSelectedDay, idx, fIdx)} className="text-red-600 p-0.5 bg-red-50 rounded">
                                           <Trash2 size={12} />
                                         </button>
                                       </div>
@@ -1927,7 +2050,7 @@ export default function App() {
                                         </>
                                       ) : (
                                         <>
-                                          <Upload size={12} className="mr-1.5" /> ＋ 選擇圖片自動加入
+                                          <Upload size={12} className="mr-1.5" /> 選擇圖片自動加入
                                         </>
                                       )}
                                       <input 
@@ -1935,7 +2058,7 @@ export default function App() {
                                         accept="image/*"
                                         className="hidden" 
                                         disabled={uploadingIndex !== null}
-                                        onChange={(e) => handleFileUpload(selectedDay, idx, e)} 
+                                        onChange={(e) => handleFileUpload(effectiveSelectedDay, idx, e)} 
                                       />
                                     </label>
                                   </div>
@@ -1949,10 +2072,10 @@ export default function App() {
                                           <input 
                                             className="flex-1 text-[11px] font-bold border border-gray-300 rounded px-2 py-1 bg-white text-[#0F172A]" 
                                             value={note?.title || ""} 
-                                            onChange={(e) => handleNoteChange(selectedDay, idx, noteIdx, 'title', e.target.value)} 
+                                            onChange={(e) => handleNoteChange(effectiveSelectedDay, idx, noteIdx, 'title', e.target.value)} 
                                             placeholder="按鈕名稱 (例如: 接待辦理方式)" 
                                           />
-                                          <button onClick={() => removeNote(selectedDay, idx, noteIdx)} className="text-red-600 p-1 bg-red-50 rounded">
+                                          <button onClick={() => removeNote(effectiveSelectedDay, idx, noteIdx)} className="text-red-600 p-1 bg-red-50 rounded">
                                             <Trash2 size={12} />
                                           </button>
                                         </div>
@@ -1960,26 +2083,26 @@ export default function App() {
                                           className="w-full text-[11px] border border-gray-300 rounded p-1.5 bg-white" 
                                           rows="2"
                                           value={note?.content || ""} 
-                                          onChange={(e) => handleNoteChange(selectedDay, idx, noteIdx, 'content', e.target.value)} 
+                                          onChange={(e) => handleNoteChange(effectiveSelectedDay, idx, noteIdx, 'content', e.target.value)} 
                                           placeholder="輸入詳細文字路線指引說明..." 
                                         />
                                       </div>
                                     ))}
-                                    <button onClick={() => addNote(selectedDay, idx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded border border-blue-200 border-dashed">
+                                    <button onClick={() => addNote(effectiveSelectedDay, idx)} className="text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded border border-blue-200 border-dashed">
                                       + 新增路線筆記
                                     </button>
                                   </div>
 
                                   {/* 研究重點與預計 QA */}
                                   <div className="pt-2 border-t border-gray-200 space-y-2">
-                                    <label className="flex items-center text-xs font-bold text-[#2563EB] cursor-pointer">
+                                    <label className="flex items-center gap-1.5 text-xs font-bold text-[#2563EB] cursor-pointer">
                                       <input 
                                         type="checkbox" 
-                                        className="mr-1.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
+                                        className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
                                         checked={ev?.showResearch || false}
-                                        onChange={(e) => handleEventChange(selectedDay, idx, 'showResearch', e.target.checked)}
+                                        onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'showResearch', e.target.checked)}
                                       />
-                                      📌 啟用研究重點與預計 QA 欄位
+                                      <BookOpen size={13} className="shrink-0" /> 啟用研究重點與預計 QA 欄位
                                     </label>
 
                                     {ev?.showResearch && (
@@ -1990,7 +2113,7 @@ export default function App() {
                                             className="w-full text-xs border border-gray-300 rounded p-1.5 bg-white" 
                                             rows="2"
                                             value={ev?.researchPoint || ""} 
-                                            onChange={(e) => handleEventChange(selectedDay, idx, 'researchPoint', e.target.value)}
+                                            onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'researchPoint', e.target.value)}
                                             placeholder="請輸入重點摘要..."
                                           />
                                         </div>
@@ -2000,7 +2123,7 @@ export default function App() {
                                             className="w-full text-xs border border-gray-300 rounded p-1.5 bg-white" 
                                             rows="2"
                                             value={ev?.researchQA || ""} 
-                                            onChange={(e) => handleEventChange(selectedDay, idx, 'researchQA', e.target.value)}
+                                            onChange={(e) => handleEventChange(effectiveSelectedDay, idx, 'researchQA', e.target.value)}
                                             placeholder="請輸入預計 QA..."
                                           />
                                         </div>
@@ -2025,16 +2148,16 @@ export default function App() {
                               </div>
                               
                               <div className="flex flex-wrap gap-2 mt-3 pt-2.5 border-t border-[#F1F5F9] font-sans items-center">
-                                {ev?.mapUrl && (
-                                  <a href={ev.mapUrl} target="_blank" rel="noreferrer" className="flex items-center text-[10px] lg:text-xs font-bold text-[#1E293B] bg-[#F1F5F9] hover:bg-[#E2E8F0] px-2.5 py-1 rounded transition-colors">
+                                {isSafeHttpUrl(ev?.mapUrl) && (
+                                  <a href={ev.mapUrl} target="_blank" rel="noopener noreferrer" className="flex items-center text-[10px] lg:text-xs font-bold text-[#1E293B] bg-[#F1F5F9] hover:bg-[#E2E8F0] px-2.5 py-1 rounded transition-colors">
                                     <MapPin size={12} className="mr-1 text-[#2563EB]" /> Google Maps
                                   </a>
                                 )}
                                 
-                                {ev?.attachments && ev.attachments.map((att, i) => att?.url ? (
+                                {ev?.attachments && ev.attachments.map((att, i) => isSafeHttpUrl(att?.url) ? (
                                   <button 
                                     key={i} 
-                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: `📄 ${att.name || '報告連結'}`, webUrl: att.url })}
+                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: att.name || '報告連結', webUrl: att.url })}
                                     className="flex items-center text-[10px] lg:text-xs font-bold text-[#1E293B] bg-[#F1F5F9] hover:bg-[#E2E8F0] px-2.5 py-1 rounded transition-colors"
                                   >
                                     <LinkIcon size={12} className="mr-1 text-[#2563EB]" /> {att.name || `附件 ${i + 1}`}
@@ -2044,7 +2167,7 @@ export default function App() {
                                 {ev?.files && ev.files.map((file, i) => file?.url ? (
                                   <button 
                                     key={i} 
-                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: `🖼️ ${file.name || '路線引導圖'}`, imageUrl: file.url })}
+                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: file.name || '路線引導圖', imageUrl: file.url })}
                                     className="flex items-center text-[10px] lg:text-xs font-bold text-[#1E293B] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded transition-colors border border-blue-200"
                                   >
                                     <ImageIcon size={12} className="mr-1 text-[#2563EB]" /> {file.name || `路線圖 ${i + 1}`}
@@ -2054,28 +2177,28 @@ export default function App() {
                                 {ev?.notes && ev.notes.map((note, i) => note?.title ? (
                                   <button 
                                     key={i} 
-                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: `🗺️ ${note.title}`, text: note.content })}
-                                    className="flex items-center text-[10px] lg:text-xs font-bold text-white bg-slate-700 hover:bg-slate-800 px-3 py-1 rounded-lg shadow-sm transition-all"
+                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: note.title, text: note.content })}
+                                    className="flex items-center gap-1 text-[10px] lg:text-xs font-bold text-white bg-slate-700 hover:bg-slate-800 px-3 py-1 rounded-lg shadow-sm transition-all"
                                   >
-                                    🗺️ {note.title}
+                                    <Navigation size={11} /> {note.title}
                                   </button>
                                 ) : null)}
 
                                 {ev?.showResearch && ev?.researchPoint && (
                                   <button 
-                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: "📌 研究重點摘要", text: ev.researchPoint })}
-                                    className="flex items-center text-[10px] lg:text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded-lg shadow-sm transition-all"
+                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: "研究重點摘要", text: ev.researchPoint })}
+                                    className="flex items-center gap-1 text-[10px] lg:text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded-lg shadow-sm transition-all"
                                   >
-                                    📌 研究重點
+                                    <BookOpen size={11} /> 研究重點
                                   </button>
                                 )}
 
                                 {ev?.showResearch && ev?.researchQA && (
                                   <button 
-                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: "❓ 預計 QA 討論", text: ev.researchQA })}
-                                    className="flex items-center text-[10px] lg:text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 px-3 py-1 rounded-lg shadow-sm transition-all"
+                                    onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: "預計 QA 討論", text: ev.researchQA })}
+                                    className="flex items-center gap-1 text-[10px] lg:text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 px-3 py-1 rounded-lg shadow-sm transition-all"
                                   >
-                                    ❓ 預計 QA
+                                    <HelpCircle size={11} /> 預計 QA
                                   </button>
                                 )}
                               </div>
@@ -2092,8 +2215,8 @@ export default function App() {
                   
                   {isAdmin && (
                     <div className={`ml-[72px] ${d('lg:ml-[104px]')} mt-2 font-mono`}>
-                      <button onClick={() => addEvent(selectedDay)} className="flex items-center text-xs font-bold text-[#1E293B] bg-white px-4 py-2.5 rounded-lg border-2 border-[#2563EB] border-dashed hover:bg-blue-50 transition-colors">
-                        <PlusCircle size={15} className="mr-1.5 text-[#2563EB]" /> 新增活動至 DAY {selectedDay}
+                      <button onClick={() => addEvent(effectiveSelectedDay)} className="flex items-center text-xs font-bold text-[#1E293B] bg-white px-4 py-2.5 rounded-lg border-2 border-[#2563EB] border-dashed hover:bg-blue-50 transition-colors">
+                        <PlusCircle size={15} className="mr-1.5 text-[#2563EB]" /> 新增活動至 DAY {effectiveSelectedDay}
                       </button>
                     </div>
                   )}
@@ -2103,23 +2226,53 @@ export default function App() {
           </div>
         );
 
-      case 'checklist':
+      case 'checklist': {
+        const clItems = displayData?.checklist || [];
+        const clDone = clItems.filter((it) => !!userChecklist[it?.id]).length;
+        const clPct = clItems.length > 0 ? Math.round((clDone / clItems.length) * 100) : 0;
         return (
           <div className={`p-4 ${d('lg:p-6')} animate-in fade-in duration-300 font-mono pb-20 ${d('lg:pb-8')}`}>
-            <div className="flex justify-between items-center mb-2">
+            <div className="flex flex-wrap justify-between items-end gap-2 mb-3">
               <div>
                 <div className="text-[10px] text-[#2563EB] font-bold tracking-widest mb-1">COMPLIANCE & CHECK</div>
                 <h2 className={`text-xl ${d('lg:text-2xl')} font-black text-[#0F172A]`}>行前裝備清單</h2>
               </div>
+              {clItems.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-[#2563EB]">
+                    已完成 {clDone} / {clItems.length}（{clPct}%）
+                  </span>
+                  {clDone > 0 && (
+                    <button
+                      type="button"
+                      onClick={resetUserChecklist}
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-gray-500 hover:text-[#0F172A] px-2 py-1 rounded border border-gray-300 bg-white hover:bg-gray-50 transition-colors"
+                    >
+                      <RotateCcw size={11} /> 重置勾選
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
+
+            {clItems.length > 0 && (
+              <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden mb-3">
+                <div
+                  className="h-full bg-[#2563EB] transition-all duration-300 rounded-full"
+                  style={{ width: `${clPct}%` }}
+                />
+              </div>
+            )}
             
             <p className="text-[11px] text-gray-500 mb-5">勾選狀態僅保留在當前終端裝置，管理員可編輯項目。</p>
 
             <div className={`grid grid-cols-1 ${isAdmin ? d('lg:grid-cols-2 lg:gap-6') : ''} gap-4 items-start`}>
               {isAdmin && (
                 <div className="bg-white border-2 border-[#2563EB] p-4 rounded-lg shadow-sm space-y-2.5">
-                  <div className="text-xs font-bold text-[#1E293B] border-b border-gray-200 pb-2 mb-2">🔧 管理員：編輯裝備項目</div>
-                  {(displayData?.checklist || []).map((item, idx) => (
+                  <div className="text-xs font-bold text-[#1E293B] border-b border-gray-200 pb-2 mb-2 flex items-center gap-1.5">
+                    <Wrench size={13} className="text-[#2563EB]" /> 管理員：編輯裝備項目
+                  </div>
+                  {clItems.map((item, idx) => (
                     <div key={item?.id || idx} className="flex items-center gap-2">
                       <span className="text-[10px] text-gray-400 w-5 text-right">{idx + 1}.</span>
                       <input className="flex-1 text-xs border border-gray-300 rounded p-2 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none" value={item?.label || ""} onChange={(e) => handleChecklistChange(idx, e.target.value)} />
@@ -2134,7 +2287,7 @@ export default function App() {
 
               <div className="bg-white rounded-lg shadow-sm border border-[#CBD5E1] overflow-hidden">
                 <div className={`grid grid-cols-1 ${!isAdmin ? d('lg:grid-cols-2') : ''}`}>
-                  {(displayData?.checklist || []).map((item) => (
+                  {clItems.map((item) => (
                     <div key={item?.id} onClick={() => toggleCheck(item?.id)} className="flex items-center p-3.5 border-b border-[#F1F5F9] cursor-pointer hover:bg-[#F8FAFC]">
                       <div className={`w-5 h-5 rounded border-2 flex items-center justify-center mr-3 transition-colors shrink-0 ${userChecklist[item?.id] ? 'border-[#1E293B] bg-[#1E293B]' : 'border-[#CBD5E1]'}`}>
                         {userChecklist[item?.id] && <CheckSquare size={13} className="text-white" />}
@@ -2147,6 +2300,7 @@ export default function App() {
             </div>
           </div>
         );
+      }
 
       case 'contact':
         return (
@@ -2165,8 +2319,8 @@ export default function App() {
 
             {isAdmin && (
               <div className="bg-[#F8FAFC] border-2 border-[#2563EB] p-4 rounded-xl shadow-sm space-y-4 text-xs">
-                <div className="font-bold text-[#1E293B] flex items-center justify-between border-b pb-2">
-                  <span>🔧 管理員：管理資訊卡片 (自訂圖示與明細)</span>
+                  <div className="font-bold text-[#1E293B] flex items-center gap-1.5 border-b pb-2">
+                  <Wrench size={13} className="text-[#2563EB]" /> 管理員：管理資訊卡片 (自訂圖示與明細)
                 </div>
 
                 <div className={`grid grid-cols-1 ${d('lg:grid-cols-2')} gap-4`}>
@@ -2176,10 +2330,11 @@ export default function App() {
                         <div className="flex-1 grid grid-cols-2 gap-2">
                           <input className="border border-gray-300 rounded p-1.5 text-xs font-bold" value={card?.title || ""} onChange={(e) => handleInfoCardChange(cIdx, 'title', e.target.value)} placeholder="卡片大標題 (如 主要聯絡窗口)" />
                           <select className="border border-gray-300 rounded p-1.5 text-xs bg-white" value={card?.iconType || "info"} onChange={(e) => handleInfoCardChange(cIdx, 'iconType', e.target.value)}>
-                            <option value="user">👤 聯絡人</option>
-                            <option value="car">🚗 司機/交通</option>
-                            <option value="gift">🎁 伴手禮/禮品</option>
-                            <option value="info">📌 其他資訊</option>
+                            <option value="user">聯絡人</option>
+                            <option value="car">司機 / 交通</option>
+                            <option value="gift">伴手禮 / 禮品</option>
+                            <option value="phone">緊急電話</option>
+                            <option value="info">其他資訊</option>
                           </select>
                         </div>
                         <button onClick={() => removeInfoCard(cIdx)} className="text-red-600 p-1.5 bg-red-50 hover:bg-red-100 rounded">
@@ -2318,6 +2473,11 @@ export default function App() {
               <div className="text-[#0F172A] font-black text-xs md:text-sm tracking-widest font-mono flex items-center truncate">
                 <TrendingUp size={16} className="mr-1.5 text-[#2563EB] shrink-0" /> {appData?.brandName}
               </div>
+              {isDirty && (
+                <span className="inline-flex items-center gap-1 text-[9px] bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full font-mono font-bold shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" /> 未儲存
+                </span>
+              )}
               {!isAdmin && currentTourId !== 'default' && (
                 <span className="text-[9px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono font-bold border shrink-0">
                   {currentTourId}
@@ -2520,13 +2680,13 @@ export default function App() {
               onClick={handleSaveToCloud}
               className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold py-3.5 px-4 rounded-xl shadow-xl flex items-center justify-center font-mono text-sm pointer-events-auto border-2 border-white/20 active:scale-95 transition-all"
             >
-              <Save size={18} className="mr-2" /> 💾 儲存所有變更並同步至雲端
+              <Save size={18} className="mr-2" /> {isDirty ? '儲存未同步變更至雲端' : '儲存並同步至雲端'}
             </button>
           </div>
         )}
 
         {/* 手機版（或手機預覽）底部導覽列 */}
-        <div className={`${d('lg:hidden')} fixed bottom-0 left-0 right-0 bg-white border-t border-[#CBD5E1] flex justify-around p-1.5 pb-7 max-w-md mx-auto z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.05)]`}>
+        <div className={`${d('lg:hidden')} tour-mobile-nav fixed bottom-0 left-0 right-0 bg-white border-t border-[#CBD5E1] flex justify-around p-1.5 max-w-md mx-auto z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.05)]`}>
           {navItems.map((tab) => (
             <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex flex-col items-center p-1.5 w-20 transition-colors font-mono ${activeTab === tab.id ? 'text-[#2563EB]' : 'text-gray-400 hover:text-gray-600'}`}>
               <tab.icon size={20} className="mb-0.5" />
@@ -2535,6 +2695,24 @@ export default function App() {
           ))}
         </div>
       </div>
+
+      {/* 機構風格 Toast 通知 */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`tour-toast ${toast.kind === 'error' ? 'is-error' : toast.kind === 'success' ? 'is-success' : ''} no-print`}
+        >
+          {toast.kind === 'error' ? (
+            <AlertTriangle size={14} className="shrink-0" />
+          ) : toast.kind === 'success' ? (
+            <CheckCircle2 size={14} className="shrink-0" />
+          ) : (
+            <Info size={14} className="shrink-0" />
+          )}
+          <span>{toast.message}</span>
+        </div>
+      )}
 
       {/* 單一項目彈跳視窗 Modal（電腦版放寬為 max-w-3xl 方便閱讀檔案與圖片） */}
       {modalContent && (
@@ -2553,11 +2731,12 @@ export default function App() {
           >
             <div className="flex justify-between items-start border-b pb-2 shrink-0">
               <div className="pr-6 min-w-0">
-                <div className="text-xs font-bold text-[#2563EB] mb-0.5">📍 {modalContent.eventTitle}</div>
+                <div className="text-xs font-bold text-[#2563EB] mb-0.5 flex items-center gap-1"><MapPin size={12} className="shrink-0" />{modalContent.eventTitle}</div>
                 <div className="text-sm lg:text-base font-black text-[#0F172A] truncate">{modalContent.title}</div>
               </div>
               <button 
                 onClick={() => setModalContent(null)}
+                aria-label="關閉預覽視窗"
                 className="text-gray-400 hover:text-gray-600 p-1.5 bg-gray-100 rounded-full shrink-0"
               >
                 <X size={16} />
@@ -2566,28 +2745,36 @@ export default function App() {
             
             <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y">
               {modalContent.webUrl ? (
-                <div className="h-[62vh] lg:h-[70vh] flex flex-col space-y-2">
-                  <iframe 
-                    src={modalContent.webUrl} 
-                    title="報告預覽" 
-                    className="w-full flex-1 border border-gray-200 rounded-lg shadow-inner bg-white"
-                  />
-                  <div className="flex justify-between items-center text-[10px] lg:text-xs text-gray-500 pt-1 shrink-0">
-                    <span>💡 若內容無法載入，可點右側：</span>
-                    <a 
-                      href={modalContent.webUrl} 
-                      target="_blank" 
-                      rel="noreferrer" 
-                      className="text-blue-600 underline font-bold flex items-center"
-                    >
-                      於新視窗開啟 <ExternalLink size={11} className="ml-0.5" />
-                    </a>
+                isSafeHttpUrl(modalContent.webUrl) ? (
+                  <div className="h-[62vh] lg:h-[70vh] flex flex-col space-y-2">
+                    <iframe 
+                      src={modalContent.webUrl} 
+                      title="報告預覽"
+                      sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                      referrerPolicy="no-referrer"
+                      className="w-full flex-1 border border-gray-200 rounded-lg shadow-inner bg-white"
+                    />
+                    <div className="flex justify-between items-center text-[10px] lg:text-xs text-gray-500 pt-1 shrink-0">
+                      <span>若內容無法內嵌載入，可點右側開啟：</span>
+                      <a 
+                        href={modalContent.webUrl} 
+                        target="_blank" 
+                        rel="noopener noreferrer" 
+                        className="text-blue-600 underline font-bold flex items-center"
+                      >
+                        於新視窗開啟 <ExternalLink size={11} className="ml-0.5" />
+                      </a>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl p-4">
+                    無效或不安全的連結協定（僅支援 http:// 或 https://）。
+                  </div>
+                )
               ) : modalContent.imageUrl ? (
                 <div className="text-center space-y-2 py-2">
                   <img src={modalContent.imageUrl} alt="路線引導圖" className="w-full rounded-lg shadow-md mx-auto object-contain bg-white" />
-                  <div className="text-[10px] text-gray-400">💡 可於視窗中自由查看清晰路線細節</div>
+                  <div className="text-[10px] text-gray-400">可於視窗中自由縮放查看清晰路線細節</div>
                 </div>
               ) : (
                 <div className="text-xs lg:text-sm text-gray-700 whitespace-pre-line leading-relaxed bg-gray-50 p-4 rounded-xl border border-gray-200">
@@ -2644,7 +2831,7 @@ export default function App() {
 
             {showTokenSettings && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-[11px] shrink-0">
-                <div className="font-bold text-amber-800">🔐 研究助理連線設定（僅存於本機瀏覽器，絕不上傳 Firebase）</div>
+                <div className="font-bold text-amber-800 flex items-center gap-1.5"><KeyRound size={12} className="shrink-0" /> 研究助理連線設定（僅存於本機瀏覽器，絕不上傳 Firebase）</div>
                 <input
                   type="password"
                   value={researchToken}
@@ -2721,11 +2908,11 @@ export default function App() {
                         </div>
                         <div className="text-xs font-bold text-[#0F172A] leading-snug">{rep.title}</div>
                         {rep.summary && <div className="text-[11px] text-gray-600 line-clamp-2 leading-relaxed">{rep.summary}</div>}
-                        {rep.url && (
+                        {rep.url && isSafeHttpUrl(rep.url) && (
                           <a
                             href={rep.url}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             className="inline-flex items-center gap-0.5 text-[10px] text-indigo-600 hover:underline font-bold"
                           >
@@ -2747,10 +2934,10 @@ export default function App() {
                   onChange={(e) => setReportAppendSummary(e.target.checked)}
                   className="w-3.5 h-3.5 rounded text-indigo-600"
                 />
-                同時將報告重點摘要附加到「📌 研究重點」欄位
+                同時將報告重點摘要附加到「研究重點」欄位
               </label>
-              <div className="text-[10px] text-gray-400">
-                🔒 匯入的報告僅附於本行程表，絕不會自動發布至研究助理「近期行程」。
+              <div className="text-[10px] text-gray-400 flex items-center gap-1">
+                <Lock size={10} className="shrink-0" /> 匯入的報告僅附於本行程表，絕不會自動發布至研究助理「近期行程」。
               </div>
               <div className="flex gap-2">
                 <button
@@ -2845,16 +3032,17 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center border-b pb-2">
-              <span className="text-sm font-black text-[#0F172A]">🔐 外資分析管理解鎖</span>
+              <span className="text-sm font-black text-[#0F172A] flex items-center gap-1.5"><KeyRound size={15} className="text-[#2563EB]" /> 行程管理解鎖</span>
               <button
                 type="button"
+                aria-label="關閉視窗"
                 onClick={() => setShowPasswordModal(false)}
                 className="text-gray-400 hover:text-gray-600 p-1 rounded-full"
               >
                 <X size={16} />
               </button>
             </div>
-            <p className="text-[11px] text-gray-500">請輸入管理密碼（預設為 1234）：</p>
+            <p className="text-[11px] text-gray-500">請輸入管理密碼以啟用編輯功能：</p>
             <input
               type="password"
               autoFocus
@@ -2896,7 +3084,7 @@ export default function App() {
           >
             <div className="p-3 bg-gray-50 border-b flex justify-between items-center shrink-0 no-print">
               <div className="flex items-center space-x-2">
-                <span className="font-bold text-sm text-[#0F172A]">📊 外資矩陣行程總表預覽</span>
+                <span className="font-bold text-sm text-[#0F172A] flex items-center gap-1.5"><Table size={15} className="text-[#003B73]" /> 外資矩陣行程總表預覽</span>
                 <span className="text-[10px] bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded">
                   {displayData?.eventTitle}
                 </span>
@@ -2989,7 +3177,7 @@ export default function App() {
                                   {ev.time}{ev.endTime ? ` - ${ev.endTime}` : ''} {ev.title}
                                 </div>
                                 {ev.subtitle && <div className="text-[8.5px] text-gray-600 mt-0.5 leading-tight whitespace-pre-line">{ev.subtitle}</div>}
-                                {ev.note && <div className="text-[8px] text-[#2563EB] font-bold mt-0.5">📌 {ev.note}</div>}
+                                {ev.note && <div className="text-[8px] text-[#2563EB] font-bold mt-0.5">註：{ev.note}</div>}
                               </div>
                             ))}
                           </td>
@@ -3012,7 +3200,7 @@ export default function App() {
                                   {ev.time} {ev.title}
                                 </div>
                                 {ev.subtitle && <div className="text-[8.5px] text-gray-600 mt-0.5 leading-tight whitespace-pre-line">{ev.subtitle}</div>}
-                                {ev.note && <div className="text-[8px] text-[#2563EB] font-bold mt-0.5">📌 {ev.note}</div>}
+                                {ev.note && <div className="text-[8px] text-[#2563EB] font-bold mt-0.5">註：{ev.note}</div>}
                               </div>
                             )) : (
                               <div className="text-gray-400 text-[8.5px] text-center pt-1.5">會場美食區 / 自理</div>
@@ -3037,7 +3225,7 @@ export default function App() {
                                   {ev.time}{ev.endTime ? ` - ${ev.endTime}` : ''} {ev.title}
                                 </div>
                                 {ev.subtitle && <div className="text-[8.5px] text-gray-600 mt-0.5 leading-tight whitespace-pre-line">{ev.subtitle}</div>}
-                                {ev.note && <div className="text-[8px] text-[#2563EB] font-bold mt-0.5">📌 {ev.note}</div>}
+                                {ev.note && <div className="text-[8px] text-[#2563EB] font-bold mt-0.5">註：{ev.note}</div>}
                               </div>
                             ))}
                           </td>

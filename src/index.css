@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Tour App — Accessible Font Scaling (A / A+ / A++) & Institutional Dark/Light Theme
+   Tour App — Accessible Font Scaling (A / A+ / A++) & Institutional Obsidian/Gold Theme
    ========================================================================== */
 
 :root {
@@ -17,6 +17,9 @@
   --tour-gold: #A67229;
   --tour-gold-soft: rgba(166, 114, 41, 0.10);
   --tour-gold-border: rgba(166, 114, 41, 0.42);
+  --tour-sage: #4B6E52;
+  --tour-slate: #3D5B78;
+  --tour-crimson: #B44853;
 }
 
 html[data-font-size="std"] {
@@ -34,6 +37,25 @@ html[data-font-size="xl"] {
   --tour-scale: 1.36;
 }
 
+/* Smooth focus rings for keyboard & touch accessibility */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--tour-gold);
+  outline-offset: 2px;
+}
+
+/* Hide horizontal scrollbar on mobile day strip */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Scale Tailwind arbitrary pixel text utilities cleanly outside print modal */
 .tour-app-root .app-main-view .text-\[8px\]  { font-size: calc(9px * var(--tour-scale)) !important; }
 .tour-app-root .app-main-view .text-\[9px\]  { font-size: calc(10px * var(--tour-scale)) !important; }
@@ -41,6 +63,87 @@ html[data-font-size="xl"] {
 .tour-app-root .app-main-view .text-\[11px\] { font-size: calc(12px * var(--tour-scale)) !important; }
 .tour-modal-surface .text-\[10px\] { font-size: calc(11px * var(--tour-scale)) !important; }
 .tour-modal-surface .text-\[11px\] { font-size: calc(12px * var(--tour-scale)) !important; }
+
+/* Safe-area bottom nav on notched iPhones */
+.tour-mobile-nav {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+/* Institutional toast notification */
+.tour-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 120;
+  max-width: min(92vw, 480px);
+  padding: 10px 16px;
+  border-radius: 9999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(166, 114, 41, 0.45);
+  background: #181B18;
+  color: #EFF1EC;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: tourToastIn 0.2s ease-out;
+}
+.tour-toast.is-error {
+  border-color: rgba(217, 107, 115, 0.65);
+  background: #2A1618;
+  color: #FFD7DA;
+}
+.tour-toast.is-success {
+  border-color: rgba(116, 168, 120, 0.6);
+  background: #152117;
+  color: #DCF4DE;
+}
+html[data-theme="light"] .tour-toast {
+  background: #1A2029;
+  color: #F8FAFC;
+}
+@keyframes tourToastIn {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* Event type subtle left accent stripes */
+.tour-ev-card-visit { border-left: 3px solid #A67229 !important; }
+.tour-ev-card-guide { border-left: 3px solid #5A7058 !important; }
+.tour-ev-card-trip  { border-left: 3px solid #4A6C8B !important; }
+html[data-theme="dark"] .tour-ev-card-visit { border-left: 3px solid #C99752 !important; }
+html[data-theme="dark"] .tour-ev-card-guide { border-left: 3px solid #74A878 !important; }
+html[data-theme="dark"] .tour-ev-card-trip  { border-left: 3px solid #6E98BF !important; }
+
+/* Subtle card hover lift in reading mode */
+.tour-ev-card {
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.tour-ev-card:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+}
+html[data-theme="dark"] .tour-ev-card:hover {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
+/* Light-mode warm institutional refinement */
+html[data-theme="light"] body {
+  background-color: #ECEAE3;
+  color: #181A17;
+}
+html[data-theme="light"] .tour-app-root {
+  background-color: #ECEAE3 !important;
+}
+html[data-theme="light"] .tour-app-root .app-main-view {
+  background-color: #F6F4EF !important;
+  border-color: #D9D3C7 !important;
+}
+html[data-theme="light"] .tour-day-header {
+  border-left: 3px solid #A67229 !important;
+}
 
 /* Segmented Font Size Control & Theme Toggle */
 .tour-font-control {
@@ -116,6 +219,9 @@ html[data-theme="dark"] {
   --tour-gold: #C99752;
   --tour-gold-soft: rgba(201, 151, 82, 0.12);
   --tour-gold-border: rgba(201, 151, 82, 0.44);
+  --tour-sage: #74A878;
+  --tour-slate: #6E98BF;
+  --tour-crimson: #E07A84;
   color-scheme: dark;
 }
 
@@ -183,7 +289,8 @@ html[data-theme="dark"] .app-main-view .bg-gray-50,
 html[data-theme="dark"] .app-main-view .bg-gray-100,
 html[data-theme="dark"] .app-main-view .bg-slate-100,
 html[data-theme="dark"] .tour-modal-surface .bg-gray-50,
-html[data-theme="dark"] .tour-modal-surface .bg-gray-100 {
+html[data-theme="dark"] .tour-modal-surface .bg-gray-100,
+html[data-theme="dark"] .tour-modal-surface .bg-\[\#F8FAFC\] {
   background-color: #1E221E !important;
 }
 
@@ -191,6 +298,78 @@ html[data-theme="dark"] .app-main-view .bg-slate-200,
 html[data-theme="dark"] .app-main-view .bg-gray-200,
 html[data-theme="dark"] .app-main-view .bg-gray-200\/70 {
   background-color: #292E29 !important;
+}
+
+/* Tinted status & action surfaces in dark mode (Report Import, Calendar Sync, Alerts) */
+html[data-theme="dark"] .app-main-view .bg-blue-50,
+html[data-theme="dark"] .app-main-view .bg-blue-100,
+html[data-theme="dark"] .app-main-view .bg-amber-50,
+html[data-theme="dark"] .app-main-view .bg-amber-100,
+html[data-theme="dark"] .tour-modal-surface .bg-amber-50,
+html[data-theme="dark"] .tour-modal-surface .bg-indigo-50\/70 {
+  background-color: rgba(201, 151, 82, 0.14) !important;
+}
+
+html[data-theme="dark"] .app-main-view .text-amber-800,
+html[data-theme="dark"] .app-main-view .border-amber-300 {
+  color: #DDB06C !important;
+  border-color: rgba(201, 151, 82, 0.52) !important;
+}
+
+html[data-theme="dark"] .tour-modal-surface .bg-amber-100 {
+  background-color: rgba(201, 151, 82, 0.22) !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-emerald-50,
+html[data-theme="dark"] .tour-modal-surface .bg-emerald-50 {
+  background-color: rgba(116, 168, 120, 0.15) !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-red-50,
+html[data-theme="dark"] .tour-modal-surface .bg-red-50 {
+  background-color: rgba(217, 107, 115, 0.14) !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-slate-700,
+html[data-theme="dark"] .tour-modal-surface .bg-slate-800 {
+  background-color: #283029 !important;
+  color: #EFF1EC !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-indigo-600,
+html[data-theme="dark"] .tour-modal-surface .bg-indigo-600 {
+  background-color: #C99752 !important;
+  color: #111210 !important;
+}
+html[data-theme="dark"] .app-main-view .bg-indigo-600:hover,
+html[data-theme="dark"] .tour-modal-surface .bg-indigo-600:hover {
+  background-color: #DDB06C !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-emerald-600,
+html[data-theme="dark"] .tour-modal-surface .bg-emerald-600 {
+  background-color: #5A7A5E !important;
+  color: #EFF1EC !important;
+}
+html[data-theme="dark"] .app-main-view .bg-emerald-600:hover,
+html[data-theme="dark"] .tour-modal-surface .bg-emerald-600:hover {
+  background-color: #6B9070 !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-purple-600 {
+  background-color: #464B58 !important;
+  color: #EFF1EC !important;
+}
+html[data-theme="dark"] .app-main-view .bg-purple-600:hover {
+  background-color: #565D6D !important;
+}
+
+html[data-theme="dark"] .app-main-view .bg-amber-600 {
+  background-color: #A67532 !important;
+  color: #FFFDF8 !important;
+}
+html[data-theme="dark"] .app-main-view .bg-amber-600:hover {
+  background-color: #C28A3F !important;
 }
 
 /* Borders */
@@ -204,15 +383,6 @@ html[data-theme="dark"] .tour-day-header {
   background-color: #181B18 !important;
   border-color: #2A2F2A !important;
   border-left: 3px solid #C99752 !important;
-}
-
-html[data-theme="dark"] .app-main-view .bg-blue-50,
-html[data-theme="dark"] .app-main-view .bg-blue-100 {
-  background-color: rgba(201, 151, 82, 0.14) !important;
-}
-
-html[data-theme="dark"] .app-main-view .bg-red-50 {
-  background-color: rgba(217, 107, 115, 0.14) !important;
 }
 
 /* Hero / Dark accent cards refined with obsidian & champagne gold */
@@ -254,18 +424,33 @@ html[data-theme="dark"] .app-main-view .border-gray-300,
 html[data-theme="dark"] .app-main-view .border-slate-200,
 html[data-theme="dark"] .app-main-view .border-gray-100,
 html[data-theme="dark"] .app-main-view .border-\[\#F1F5F9\],
+html[data-theme="dark"] .app-main-view .border-\[\#2D3748\],
 html[data-theme="dark"] .tour-modal-surface,
 html[data-theme="dark"] .tour-modal-surface .border-gray-100,
 html[data-theme="dark"] .tour-modal-surface .border-gray-200,
 html[data-theme="dark"] .tour-modal-surface .border-gray-300,
-html[data-theme="dark"] .tour-modal-surface .border-b {
+html[data-theme="dark"] .tour-modal-surface .border-b,
+html[data-theme="dark"] .tour-modal-surface .border-t {
   border-color: #2A2F2A !important;
 }
 
 html[data-theme="dark"] .app-main-view .border-\[\#2563EB\],
 html[data-theme="dark"] .app-main-view .border-blue-200,
-html[data-theme="dark"] .app-main-view .border-blue-100 {
-  border-color: rgba(201, 151, 82, 0.50) !important;
+html[data-theme="dark"] .app-main-view .border-blue-100,
+html[data-theme="dark"] .tour-modal-surface .border-indigo-500,
+html[data-theme="dark"] .tour-modal-surface .border-amber-200,
+html[data-theme="dark"] .tour-modal-surface .border-amber-300 {
+  border-color: rgba(201, 151, 82, 0.52) !important;
+}
+
+html[data-theme="dark"] .app-main-view .border-emerald-400,
+html[data-theme="dark"] .tour-modal-surface .border-emerald-400 {
+  border-color: rgba(116, 168, 120, 0.55) !important;
+}
+
+html[data-theme="dark"] .app-main-view .border-red-200,
+html[data-theme="dark"] .tour-modal-surface .border-red-200 {
+  border-color: rgba(217, 107, 115, 0.45) !important;
 }
 
 html[data-theme="dark"] .app-main-view .bg-\[\#CBD5E1\] {
@@ -283,7 +468,8 @@ html[data-theme="dark"] .app-main-view .text-\[\#334155\],
 html[data-theme="dark"] .app-main-view .text-\[\#475569\],
 html[data-theme="dark"] .app-main-view .text-gray-700,
 html[data-theme="dark"] .app-main-view .text-slate-700,
-html[data-theme="dark"] .tour-modal-surface .text-gray-700 {
+html[data-theme="dark"] .tour-modal-surface .text-gray-700,
+html[data-theme="dark"] .tour-modal-surface .text-gray-600 {
   color: #C7CCC4 !important;
 }
 
@@ -305,8 +491,20 @@ html[data-theme="dark"] .app-main-view .text-\[\#60A5FA\],
 html[data-theme="dark"] .app-main-view .text-blue-800,
 html[data-theme="dark"] .app-main-view .text-blue-600,
 html[data-theme="dark"] .tour-modal-surface .text-\[\#2563EB\],
-html[data-theme="dark"] .tour-modal-surface .text-blue-600 {
+html[data-theme="dark"] .tour-modal-surface .text-blue-600,
+html[data-theme="dark"] .tour-modal-surface .text-indigo-600,
+html[data-theme="dark"] .tour-modal-surface .text-amber-800 {
   color: #DDB06C !important;
+}
+
+html[data-theme="dark"] .app-main-view .text-emerald-700,
+html[data-theme="dark"] .tour-modal-surface .text-emerald-600 {
+  color: #8FCC93 !important;
+}
+
+html[data-theme="dark"] .app-main-view .text-red-600,
+html[data-theme="dark"] .tour-modal-surface .text-red-600 {
+  color: #F08B95 !important;
 }
 
 /* Hover refinements */
@@ -317,13 +515,19 @@ html[data-theme="dark"] .app-main-view .hover\:bg-gray-100:hover,
 html[data-theme="dark"] .app-main-view .hover\:bg-gray-200:hover,
 html[data-theme="dark"] .app-main-view .hover\:bg-gray-300:hover,
 html[data-theme="dark"] .app-main-view .hover\:bg-\[\#E2E8F0\]:hover,
-html[data-theme="dark"] .app-main-view .hover\:bg-slate-200:hover {
+html[data-theme="dark"] .app-main-view .hover\:bg-slate-200:hover,
+html[data-theme="dark"] .tour-modal-surface .hover\:bg-gray-50:hover,
+html[data-theme="dark"] .tour-modal-surface .hover\:bg-gray-100:hover {
   background-color: #262B26 !important;
 }
 
 html[data-theme="dark"] .app-main-view .hover\:bg-blue-50:hover,
 html[data-theme="dark"] .app-main-view .hover\:bg-blue-100:hover {
   background-color: rgba(201, 151, 82, 0.22) !important;
+}
+
+html[data-theme="dark"] .app-main-view .hover\:bg-emerald-100:hover {
+  background-color: rgba(116, 168, 120, 0.24) !important;
 }
 
 html[data-theme="dark"] .app-main-view .hover\:bg-red-100:hover {
@@ -334,7 +538,9 @@ html[data-theme="dark"] .app-main-view .hover\:bg-red-100:hover {
 html[data-theme="dark"] .app-main-view input,
 html[data-theme="dark"] .app-main-view textarea,
 html[data-theme="dark"] .app-main-view select,
-html[data-theme="dark"] .tour-modal-surface input {
+html[data-theme="dark"] .tour-modal-surface input,
+html[data-theme="dark"] .tour-modal-surface textarea,
+html[data-theme="dark"] .tour-modal-surface select {
   background-color: #101210 !important;
   color: #EFF1EC !important;
   border-color: #313731 !important;
@@ -342,19 +548,36 @@ html[data-theme="dark"] .tour-modal-surface input {
 
 html[data-theme="dark"] .app-main-view input::placeholder,
 html[data-theme="dark"] .app-main-view textarea::placeholder,
-html[data-theme="dark"] .tour-modal-surface input::placeholder {
+html[data-theme="dark"] .tour-modal-surface input::placeholder,
+html[data-theme="dark"] .tour-modal-surface textarea::placeholder {
   color: #737970 !important;
 }
 
 html[data-theme="dark"] .app-main-view input:focus,
 html[data-theme="dark"] .app-main-view textarea:focus,
 html[data-theme="dark"] .app-main-view select:focus,
-html[data-theme="dark"] .tour-modal-surface input:focus {
+html[data-theme="dark"] .tour-modal-surface input:focus,
+html[data-theme="dark"] .tour-modal-surface textarea:focus,
+html[data-theme="dark"] .tour-modal-surface select:focus {
   border-color: #C99752 !important;
 }
 
 /* Keep icons inside gold primary buttons readable dark */
 html[data-theme="dark"] .app-main-view .bg-\[\#2563EB\] svg,
-html[data-theme="dark"] .app-main-view .bg-blue-600 svg {
+html[data-theme="dark"] .app-main-view .bg-blue-600 svg,
+html[data-theme="dark"] .app-main-view .bg-indigo-600 svg,
+html[data-theme="dark"] .tour-modal-surface .bg-indigo-600 svg,
+html[data-theme="dark"] .tour-modal-surface .bg-\[\#2563EB\] svg {
   color: #111210 !important;
 }
+
+/* Keep native date picker icon legible in dark mode */
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+}
+
+/* Dark theme subtle scrollbar */
+html[data-theme="dark"] ::-webkit-scrollbar { width: 8px; height: 8px; }
+html[data-theme="dark"] ::-webkit-scrollbar-track { background: #101210; }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #2F352F; border-radius: 4px; }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background: #464E46; }
