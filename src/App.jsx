@@ -5,7 +5,7 @@ import {
   Plane, Coffee, Hotel, CalendarDays, Link as LinkIcon, PlusCircle, Trash2, Shield, TrendingUp, ArrowUp, ArrowDown, X, Gift, PhoneCall, FileText, Image as ImageIcon, Upload, Loader2, Copy, Check, Printer, Table, Flag, Monitor, Smartphone, Sun, Moon, Download, Search, BookOpen, Globe, Lock, HelpCircle, Car, RotateCcw, KeyRound, CheckCircle2, AlertTriangle, Navigation, Wrench, ChevronUp, ChevronDown
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
-import { getFirestore, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { getFirestore, doc, getDoc } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: "AIzaSyAzO6RTxbdgy1eOUJzWVXa10BD09TBZYCc",
@@ -1097,50 +1097,100 @@ export default function App() {
     }
   }, [modalContent, showMatrixModal, reportModal, calSyncPrompt, showPasswordModal]);
 
-  useEffect(() => {
-    const indexDocRef = doc(db, 'tourConfig', 'tourList');
-    const unsubList = onSnapshot(indexDocRef, (snap) => {
-      if (snap.exists() && snap.data().list) {
-        setAvailableTours(snap.data().list);
-      } else {
-        setDoc(indexDocRef, { list: ['default'] });
-      }
-    });
-    return () => unsubList();
-  }, []);
+  const mergeLoadedTour = (serverData) => ({
+    ...defaultData,
+    ...(serverData || {}),
+    infoCards: (serverData?.infoCards && Array.isArray(serverData.infoCards) && serverData.infoCards.length > 0)
+      ? serverData.infoCards
+      : defaultData.infoCards
+  });
+
+  const applyLoadedTour = (tid, serverData) => {
+    const mergedData = mergeLoadedTour(serverData);
+    setAppData(mergedData);
+    if (!isAdminRef.current) {
+      setEditData(mergedData);
+    }
+    const availDays = Object.keys(mergedData?.itinerary || {}).map(Number).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b);
+    if (availDays.length > 0 && !mergedData?.itinerary?.[selectedDayRef.current]) {
+      setSelectedDay(availDays[0]);
+    }
+    try { localStorage.setItem(`tourapp_cache_${tid}`, JSON.stringify(mergedData)); } catch { /* ignore quota */ }
+  };
 
   useEffect(() => {
-    const docPath = currentTourId === 'default' ? ['tourConfig', 'mainContent'] : ['tours', currentTourId];
-    const docRef = doc(db, docPath[0], docPath[1]);
+    if (!isAdmin || !String(researchToken || '').trim()) return;
+    let alive = true;
+    const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+    const tok = String(researchToken || '').trim();
+    const loadList = async () => {
+      const mergedSet = new Set(['default']);
+      try {
+        const res = await fetch(`${base}/api/tour/store/list`, { headers: { 'X-Panel-Token': tok } });
+        if (res.ok) {
+          const js = await res.json().catch(() => null);
+          if (js && Array.isArray(js.list)) js.list.forEach((x) => { if (x) mergedSet.add(String(x)); });
+        }
+      } catch { /* ignore */ }
+      try {
+        const snap = await getDoc(doc(db, 'tourConfig', 'tourList'));
+        if (snap.exists() && Array.isArray(snap.data()?.list)) {
+          snap.data().list.forEach((x) => { if (x) mergedSet.add(String(x)); });
+        }
+      } catch { /* legacy read-only fallback */ }
+      if (alive) setAvailableTours(Array.from(mergedSet));
+    };
+    loadList();
+    return () => { alive = false; };
+  }, [isAdmin, researchToken, researchApiBase]);
 
-    const unsubscribe = onSnapshot(docRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const serverData = docSnap.data();
-        const mergedData = {
-          ...defaultData,
-          ...serverData,
-          infoCards: (serverData?.infoCards && Array.isArray(serverData.infoCards) && serverData.infoCards.length > 0) 
-            ? serverData.infoCards 
-            : defaultData.infoCards
-        };
-        setAppData(mergedData);
-        if (!isAdminRef.current) {
-          setEditData(mergedData);
+  useEffect(() => {
+    let alive = true;
+    const tid = currentTourId || 'default';
+    // 先載入本機快取提供秒開體驗
+    try {
+      const cachedRaw = localStorage.getItem(`tourapp_cache_${tid}`);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        if (parsed && parsed.itinerary) {
+          applyLoadedTour(tid, parsed);
         }
-        const availDays = Object.keys(mergedData?.itinerary || {}).map(Number).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b);
-        if (availDays.length > 0 && !mergedData?.itinerary?.[selectedDayRef.current]) {
-          setSelectedDay(availDays[0]);
-        }
-      } else {
-        const initialData = {
-          ...defaultData,
-          eventTitle: currentTourId === 'default' ? defaultData.eventTitle : `新考察行程 (${currentTourId})`
-        };
-        setDoc(docRef, initialData);
       }
-    });
-    return () => unsubscribe();
-  }, [currentTourId]);
+    } catch { /* ignore */ }
+
+    const loadTour = async () => {
+      const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+      try {
+        const res = await fetch(`${base}/api/tour/store/${encodeURIComponent(tid)}`);
+        if (res.ok) {
+          const js = await res.json().catch(() => null);
+          if (alive && js && js.found && js.data) {
+            applyLoadedTour(tid, js.data);
+            return;
+          }
+        }
+      } catch { /* fallback below */ }
+
+      // 若 Google Drive 尚未存過此行程，嘗試唯讀搬移舊版 Firebase 資料（下次儲存即寫入 Google Drive）
+      try {
+        const docPath = tid === 'default' ? ['tourConfig', 'mainContent'] : ['tours', tid];
+        const snap = await getDoc(doc(db, docPath[0], docPath[1]));
+        if (alive && snap.exists()) {
+          applyLoadedTour(tid, snap.data());
+          return;
+        }
+      } catch { /* Firebase rules expired or unreachable */ }
+
+      if (alive && !localStorage.getItem(`tourapp_cache_${tid}`)) {
+        applyLoadedTour(tid, {
+          ...defaultData,
+          eventTitle: tid === 'default' ? defaultData.eventTitle : `新考察行程 (${tid})`
+        });
+      }
+    };
+    loadTour();
+    return () => { alive = false; };
+  }, [currentTourId, researchApiBase]);
 
   const isDirty = isAdmin && JSON.stringify(editData) !== JSON.stringify(appData);
 
@@ -1197,16 +1247,31 @@ export default function App() {
     };
 
     try {
-      await setDoc(doc(db, 'tours', cleanId), newTourData);
-      const updatedList = Array.from(new Set([...availableTours, cleanId]));
-      await setDoc(doc(db, 'tourConfig', 'tourList'), { list: updatedList });
-
+      const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+      const tok = String(researchToken || '').trim();
+      if (!tok) {
+        showToast('請先從研究助理控制面板點「行程助理」免密碼連線再建立新行程', 'error');
+        return;
+      }
+      const res = await fetch(`${base}/api/tour/store/${encodeURIComponent(cleanId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Panel-Token': tok },
+        body: JSON.stringify({ data: stripUndefinedDeep(newTourData) }),
+      });
+      const js = await res.json().catch(() => null);
+      if (!res.ok || !js || js.status !== 'ok') {
+        showToast(`建立失敗：${(js && js.message) || `HTTP ${res.status}`}`, 'error');
+        return;
+      }
+      setAvailableTours((prev) => Array.from(new Set([...prev, cleanId])));
       setCurrentTourId(cleanId);
       setSelectedDay(1);
+      setAppData(newTourData);
+      setEditData(newTourData);
       const url = new URL(window.location);
       url.searchParams.set('tour', cleanId);
       window.history.pushState({}, '', url);
-      showToast(`行程「${cleanId}」建立成功並已切換`, 'success');
+      showToast(`行程「${cleanId}」已建立於 Google Drive 並切換`, 'success');
     } catch (e) {
       console.error(e);
       showToast('建立失敗，請檢查網路連線', 'error');
@@ -1256,19 +1321,35 @@ export default function App() {
         showToast('行程資料異常，已中止寫入', 'error');
         return;
       }
-      const docPath = currentTourId === 'default' ? ['tourConfig', 'mainContent'] : ['tours', currentTourId];
+      const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+      const tok = String(researchToken || '').trim();
+      if (!isSafeApiBase(base) || !tok) {
+        setShowTokenSettings(true);
+        showToast('請先從研究助理控制面板點「行程助理」免密碼連線再儲存', 'error');
+        return;
+      }
       const cleaned = stripUndefinedDeep(editData);
-      await setDoc(doc(db, docPath[0], docPath[1]), cleaned);
+      const res = await fetch(`${base}/api/tour/store/${encodeURIComponent(currentTourId || 'default')}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Panel-Token': tok },
+        body: JSON.stringify({ data: cleaned }),
+      });
+      const js = await res.json().catch(() => null);
+      if (res.status === 401) {
+        setShowTokenSettings(true);
+        showToast('授權已失效（401），請從控制面板重開「行程助理」再按儲存', 'error');
+        return;
+      }
+      if (!res.ok || !js || js.status !== 'ok') {
+        showToast(`儲存失敗：${(js && js.message) || `HTTP ${res.status}`}`, 'error');
+        return;
+      }
+      try { localStorage.setItem(`tourapp_cache_${currentTourId || 'default'}`, JSON.stringify(cleaned)); } catch { /* ignore */ }
       setAppData(cleaned);
       setIsAdmin(false);
-      showToast(`「${currentTourId}」已成功同步至全體終端`, 'success');
+      showToast(`「${currentTourId}」已永久儲存至 Google Drive`, 'success');
     } catch (err) {
-      const msg = String(err?.message || '');
-      if (err?.code === 'permission-denied' || /insufficient permissions/i.test(msg)) {
-        showToast('儲存失敗：Firebase 權限已到期或被拒絕，請更新 tourapp-d7926 的 Firestore 規則', 'error');
-      } else {
-        showToast(`更新失敗：${msg || '請檢查網路連線'}`, 'error');
-      }
+      showToast(`儲存連線失敗：${err?.message || '請檢查網路連線'}`, 'error');
     }
   };
 
@@ -1279,6 +1360,13 @@ export default function App() {
       }
       setEditData(appData);
       setIsAdmin(false);
+      return;
+    }
+    // 若已由研究助理控制面板自動帶入授權憑證（#rt=tb1...），直接免密碼進入管理模式！
+    if (String(researchToken || '').trim()) {
+      setEditData(appData);
+      setIsAdmin(true);
+      showToast('已透過研究助理授權自動解鎖管理模式', 'success');
       return;
     }
     setPasswordInput("");
