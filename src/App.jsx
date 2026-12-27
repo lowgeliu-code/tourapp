@@ -225,6 +225,10 @@ export default function App() {
   useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
 
   const isSafeHttpUrl = (raw) => /^https?:\/\//i.test(String(raw || '').trim());
+  const isSafeImgUrl = (raw) => {
+    const s = String(raw || '').trim();
+    return /^https?:\/\//i.test(s) || /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s);
+  };
   const isSafeApiBase = (raw) => {
     const s = String(raw || '').trim();
     return /^https:\/\/[^\s]+/i.test(s) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(s);
@@ -665,6 +669,7 @@ export default function App() {
 
       const dayKeys = Object.keys(srcData.itinerary || {})
         .map(Number)
+        .filter((n) => !Number.isNaN(n))
         .sort((a, b) => a - b);
 
       const flightNotes = [];
@@ -691,7 +696,7 @@ export default function App() {
 
           const isExcluded =
             ['plane', 'hotel', 'coffee'].includes(ev?.icon) ||
-            /機場|航班|飯店|酒店|入住|星鰻|燒肉|定食|排餐|美食區|自由用餐|午餐|晚餐|早餐/.test(rawTitle);
+            /自由用餐|自理/.test(rawTitle);
 
           if (!isExcluded) {
             dayCoreItems.push(subClean ? `${rawTitle}（${subClean}）` : rawTitle);
@@ -722,11 +727,13 @@ export default function App() {
       const mainContact =
         (srcData.infoCards || []).find((c) => c.iconType === 'user') ||
         (srcData.infoCards || [])[0];
-      const contactInfoText = mainContact
-        ? `${mainContact.name || ''}｜${(mainContact.items || [])
-            .map((it) => `${it.label} ${it.value}`)
-            .join(' / ')}`
-        : '請聯繫您的專屬業務窗口';
+      const contactParts = mainContact
+        ? [
+            mainContact.name || '',
+            (mainContact.items || []).map((it) => `${it.label || ''} ${it.value || ''}`.trim()).filter(Boolean).join(' / ')
+          ].filter(Boolean)
+        : [];
+      const contactInfoText = contactParts.length > 0 ? contactParts.join('｜') : '請聯繫您的專屬業務窗口';
 
       const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       const safeTitle = String(eventTitle).replace(/[\\/:*?"<>|]/g, '_').slice(0, 24) || 'DM';
@@ -1179,6 +1186,7 @@ export default function App() {
     const tok = String(researchToken || '').trim();
     const loadList = async () => {
       const mergedSet = new Set(['default']);
+      let driveListOk = false;
       try {
         const res = await fetch(`${base}/api/tour/store/list`, { headers: { 'X-Panel-Token': tok } });
         if (res.status === 401) {
@@ -1187,15 +1195,20 @@ export default function App() {
           }
         } else if (res.ok) {
           const js = await res.json().catch(() => null);
-          if (js && Array.isArray(js.list)) js.list.forEach((x) => { if (x) mergedSet.add(String(x)); });
+          if (js && Array.isArray(js.list)) {
+            driveListOk = true;
+            js.list.forEach((x) => { if (x) mergedSet.add(String(x)); });
+          }
         }
       } catch { /* ignore */ }
-      try {
-        const snap = await getDoc(doc(db, 'tourConfig', 'tourList'));
-        if (snap.exists() && Array.isArray(snap.data()?.list)) {
-          snap.data().list.forEach((x) => { if (x) mergedSet.add(String(x)); });
-        }
-      } catch { /* legacy read-only fallback */ }
+      if (!driveListOk) {
+        try {
+          const snap = await getDoc(doc(db, 'tourConfig', 'tourList'));
+          if (snap.exists() && Array.isArray(snap.data()?.list)) {
+            snap.data().list.forEach((x) => { if (x) mergedSet.add(String(x)); });
+          }
+        } catch { /* legacy read-only fallback */ }
+      }
       if (alive) setAvailableTours(Array.from(mergedSet));
     };
     loadList();
@@ -1219,16 +1232,22 @@ export default function App() {
 
     const loadTour = async () => {
       const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
-      try {
-        const res = await fetch(`${base}/api/tour/store/${encodeURIComponent(tid)}`);
-        if (res.ok) {
-          const js = await res.json().catch(() => null);
-          if (alive && js && js.found && js.data) {
-            applyLoadedTour(tid, js.data);
-            return;
+      let driveNotFound = false;
+      if (isSafeApiBase(base)) {
+        try {
+          const res = await fetch(`${base}/api/tour/store/${encodeURIComponent(tid)}`);
+          if (res.ok) {
+            const js = await res.json().catch(() => null);
+            if (alive && js && js.found && js.data) {
+              applyLoadedTour(tid, js.data);
+              return;
+            }
+            if (js && js.found === false) {
+              driveNotFound = true;
+            }
           }
-        }
-      } catch { /* fallback below */ }
+        } catch { /* fallback below */ }
+      }
 
       // 若 Google Drive 尚未存過此行程，嘗試唯讀搬移舊版 Firebase 資料（下次儲存即寫入 Google Drive）
       try {
@@ -1241,6 +1260,9 @@ export default function App() {
       } catch { /* Firebase rules expired or unreachable */ }
 
       if (alive && !localStorage.getItem(`tourapp_cache_${tid}`)) {
+        if (!driveNotFound) {
+          showToast('雲端行程暫時無法連線，暫以預設範本顯示；請先勿按儲存覆寫', 'error');
+        }
         applyLoadedTour(tid, {
           ...defaultData,
           eventTitle: tid === 'default' ? defaultData.eventTitle : `新考察行程 (${tid})`
@@ -1294,10 +1316,15 @@ export default function App() {
       showToast('此行程代碼已存在，已切換至該行程', 'info');
       setCurrentTourId(cleanId);
       setSelectedDay(1);
+      const urlEx = new URL(window.location);
+      if (cleanId === 'default') urlEx.searchParams.delete('tour');
+      else urlEx.searchParams.set('tour', cleanId);
+      window.history.pushState({}, '', urlEx);
       return;
     }
 
     const title = prompt("請輸入此行程大標題（例如：2027 美國 CES 科技考察）：", "新考察行程");
+    if (title === null) return;
 
     const newTourData = {
       ...defaultData,
@@ -1318,6 +1345,11 @@ export default function App() {
         body: JSON.stringify({ data: stripUndefinedDeep(newTourData) }),
       });
       const js = await res.json().catch(() => null);
+      if (res.status === 401) {
+        setShowTokenSettings(true);
+        showToast('授權已失效（401），請從控制面板重開「行程助理」', 'error');
+        return;
+      }
       if (!res.ok || !js || js.status !== 'ok') {
         showToast(`建立失敗：${(js && js.message) || `HTTP ${res.status}`}`, 'error');
         return;
@@ -1451,10 +1483,15 @@ export default function App() {
         .filter((id) => /^tour_[A-Za-z0-9_-]{6,40}$/.test(id));
       for (const cid of calIds) {
         try {
-          await fetch(`${base}/api/tour/calendar/sync/${encodeURIComponent(cid)}`, {
+          const delCalRes = await fetch(`${base}/api/tour/calendar/sync/${encodeURIComponent(cid)}`, {
             method: 'DELETE',
             headers: { 'X-Panel-Token': tok },
           });
+          if (delCalRes.status === 401) {
+            setShowTokenSettings(true);
+            showToast('授權已失效（401），請從控制面板重開「行程助理」再刪除', 'error');
+            return;
+          }
         } catch { /* ignore orphan cleanup error */ }
       }
       const res = await fetch(`${base}/api/tour/store/${encodeURIComponent(tid)}`, {
@@ -1547,6 +1584,7 @@ export default function App() {
         }
         const safeItin = {};
         Object.keys(parsed.itinerary).forEach((k) => {
+          if (!/^\d{1,3}$/.test(k) || k === '__proto__' || k === 'constructor' || k === 'prototype') return;
           const dObj = parsed.itinerary[k];
           if (dObj && typeof dObj === 'object' && !Array.isArray(dObj)) {
             const safeEvents = (Array.isArray(dObj.events) ? dObj.events : []).map((rawEv) => {
@@ -1558,6 +1596,13 @@ export default function App() {
                   att && typeof att === 'object'
                     ? { ...att, url: att.url && isSafeHttpUrl(att.url) ? att.url : '' }
                     : att
+                ));
+              }
+              if (Array.isArray(nextEv.files)) {
+                nextEv.files = nextEv.files.map((f) => (
+                  f && typeof f === 'object'
+                    ? { ...f, url: f.url && isSafeImgUrl(f.url) ? f.url : '' }
+                    : f
                 ));
               }
               if (Array.isArray(nextEv.importedReports)) {
@@ -2614,7 +2659,7 @@ export default function App() {
                               const hasActionBtns = Boolean(
                                 isSafeHttpUrl(ev?.mapUrl)
                                 || (ev?.attachments || []).some((a) => isSafeHttpUrl(a?.url))
-                                || (ev?.files || []).some((f) => Boolean(f?.url))
+                                || (ev?.files || []).some((f) => isSafeImgUrl(f?.url))
                                 || (ev?.notes || []).some((n) => Boolean(n?.title))
                                 || (ev?.showResearch && (ev?.researchPoint || ev?.researchQA))
                               );
@@ -2649,7 +2694,7 @@ export default function App() {
                                   </button>
                                 ) : null)}
 
-                                {ev?.files && ev.files.map((file, i) => file?.url ? (
+                                {ev?.files && ev.files.map((file, i) => isSafeImgUrl(file?.url) ? (
                                   <button 
                                     key={i} 
                                     onClick={() => setModalContent({ eventTitle: ev?.title || "行程", title: file.name || '路線引導圖', imageUrl: file.url })}
@@ -3272,10 +3317,16 @@ export default function App() {
                   </div>
                 )
               ) : modalContent.imageUrl ? (
-                <div className="text-center space-y-2 py-2">
-                  <img src={modalContent.imageUrl} alt="路線引導圖" className="w-full rounded-lg shadow-md mx-auto object-contain bg-white" />
-                  <div className="text-[10px] text-gray-400">可於視窗中自由縮放查看清晰路線細節</div>
-                </div>
+                isSafeImgUrl(modalContent.imageUrl) ? (
+                  <div className="text-center space-y-2 py-2">
+                    <img src={modalContent.imageUrl} alt="路線引導圖" className="w-full rounded-lg shadow-md mx-auto object-contain bg-white" />
+                    <div className="text-[10px] text-gray-400">可於視窗中自由縮放查看清晰路線細節</div>
+                  </div>
+                ) : (
+                  <div className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl p-4">
+                    無效或不安全的圖片格式（僅支援 http://、https:// 或 PNG/JPG/WebP/GIF base64）。
+                  </div>
+                )
               ) : (
                 <div className="text-xs lg:text-sm text-gray-700 whitespace-pre-line leading-relaxed bg-gray-50 p-4 rounded-xl border border-gray-200">
                   {modalContent.text}
