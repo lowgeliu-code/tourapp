@@ -150,6 +150,8 @@ export default function App() {
   useEffect(() => { appDataRef.current = appData; }, [appData]);
   useEffect(() => { editDataRef.current = editData; }, [editData]);
   const [uploadingIndex, setUploadingIndex] = useState(null);
+  const [savingToCloud, setSavingToCloud] = useState(false);
+  const [deletingTour, setDeletingTour] = useState(false);
 
   // 電腦版可一鍵切換預覽手機寬度（預設為電腦寬版）
   const [forceMobileView, setForceMobileView] = useState(false);
@@ -457,8 +459,9 @@ export default function App() {
           <BookOpen size={11} /> 相關研究報告（{list.length} 篇）
         </div>
         {list.map((rep, rIdx) => {
-          const repKey = String(rep.id || rIdx);
-          const cardKey = `${dayNum}_${evIdx}_${repKey}`;
+          const repKey = String(rep.id || rep.url || rep.title || rIdx);
+          const evKey = String(ev?.calendarEventId || ev?.title || dayNum).trim();
+          const cardKey = `${dayNum}_${evKey}_${repKey}`;
           const isOpen = !!expandedReportCards[cardKey];
           const typeLbl = rep.type === 'ir' ? 'IR Call' : (rep.type === 'memo' ? 'Call Memo' : '研究報告');
           const excerptText = String(rep.full_summary || rep.summary || '（無摘錄文字，請點擊「原始報告」檢視原檔）').trim();
@@ -1319,6 +1322,7 @@ export default function App() {
         showToast(`建立失敗：${(js && js.message) || `HTTP ${res.status}`}`, 'error');
         return;
       }
+      try { localStorage.setItem(`tourapp_cache_${cleanId}`, JSON.stringify(newTourData)); } catch { /* ignore */ }
       setAvailableTours((prev) => Array.from(new Set([...prev, cleanId])));
       setCurrentTourId(cleanId);
       setSelectedDay(1);
@@ -1372,6 +1376,7 @@ export default function App() {
   };
 
   const handleSaveToCloud = async () => {
+    if (savingToCloud) return;
     try {
       if (!editData || typeof editData.itinerary !== 'object') {
         showToast('行程資料異常，已中止寫入', 'error');
@@ -1384,8 +1389,10 @@ export default function App() {
         showToast('請先從研究助理控制面板點「行程助理」免密碼連線再儲存', 'error');
         return;
       }
+      const tid = currentTourId || 'default';
       const cleaned = stripUndefinedDeep(editData);
-      const res = await fetch(`${base}/api/tour/store/${encodeURIComponent(currentTourId || 'default')}`, {
+      setSavingToCloud(true);
+      const res = await fetch(`${base}/api/tour/store/${encodeURIComponent(tid)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'X-Panel-Token': tok },
         body: JSON.stringify({ data: cleaned }),
@@ -1400,12 +1407,77 @@ export default function App() {
         showToast(`儲存失敗：${(js && js.message) || `HTTP ${res.status}`}`, 'error');
         return;
       }
-      try { localStorage.setItem(`tourapp_cache_${currentTourId || 'default'}`, JSON.stringify(cleaned)); } catch { /* ignore */ }
+      let cacheWarn = false;
+      try {
+        localStorage.setItem(`tourapp_cache_${tid}`, JSON.stringify(cleaned));
+      } catch {
+        cacheWarn = true;
+      }
       setAppData(cleaned);
       setIsAdmin(false);
-      showToast(`「${currentTourId}」已永久儲存至 Google Drive`, 'success');
+      showToast(
+        cacheWarn
+          ? `「${tid}」已存至 Google Drive（本機圖片快取已滿，建議減少內嵌圖片）`
+          : `「${tid}」已永久儲存至 Google Drive`,
+        'success'
+      );
     } catch (err) {
       showToast(`儲存連線失敗：${err?.message || '請檢查網路連線'}`, 'error');
+    } finally {
+      setSavingToCloud(false);
+    }
+  };
+
+  const handleDeleteCurrentTour = async () => {
+    const tid = String(currentTourId || 'default').trim();
+    if (!tid || tid === 'default') {
+      showToast('預設行程不可刪除', 'error');
+      return;
+    }
+    if (deletingTour) return;
+    if (!window.confirm(`確定要永久刪除行程「${tid}」？此動作會將 Google Drive 檔案移至垃圾桶。`)) return;
+    const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+    const tok = String(researchToken || '').trim();
+    if (!isSafeApiBase(base) || !tok) {
+      showToast('請先從法服控制台開啟「行程助理」取得授權再刪除', 'error');
+      return;
+    }
+    try {
+      setDeletingTour(true);
+      // 刪除前先協助撤回本團曾選擇性發布至「近期行程」的站點
+      const calIds = Object.values(displayData?.itinerary || {})
+        .flatMap((dObj) => dObj?.events || [])
+        .map((ev) => String(ev?.calendarEventId || '').trim())
+        .filter((id) => /^tour_[A-Za-z0-9_-]{6,40}$/.test(id));
+      for (const cid of calIds) {
+        try {
+          await fetch(`${base}/api/tour/calendar/sync/${encodeURIComponent(cid)}`, {
+            method: 'DELETE',
+            headers: { 'X-Panel-Token': tok },
+          });
+        } catch { /* ignore orphan cleanup error */ }
+      }
+      const res = await fetch(`${base}/api/tour/store/${encodeURIComponent(tid)}`, {
+        method: 'DELETE',
+        headers: { 'X-Panel-Token': tok },
+      });
+      const js = await res.json().catch(() => null);
+      if (!res.ok || !js || js.status !== 'ok') {
+        showToast(`刪除失敗：${(js && js.message) || `HTTP ${res.status}`}`, 'error');
+        return;
+      }
+      try { localStorage.removeItem(`tourapp_cache_${tid}`); } catch { /* ignore */ }
+      setAvailableTours((prev) => prev.filter((x) => x !== tid));
+      setCurrentTourId('default');
+      setSelectedDay(1);
+      const url = new URL(window.location);
+      url.searchParams.delete('tour');
+      window.history.pushState({}, '', url);
+      showToast(`已刪除行程「${tid}」並切回預設行程`, 'success');
+    } catch (err) {
+      showToast(`刪除連線失敗：${err?.message || '請檢查網路連線'}`, 'error');
+    } finally {
+      setDeletingTour(false);
     }
   };
 
@@ -1456,20 +1528,48 @@ export default function App() {
 
   const handleImportJsonBackup = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('備份檔超過 10MB 上限，無法匯入', 'error');
+      return;
+    }
+    if (isDirty && !window.confirm('目前有尚未儲存的變更，確定要用備份檔覆蓋編輯區？')) {
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
         const parsed = JSON.parse(String(ev.target?.result || '{}'));
-        if (!parsed || typeof parsed !== 'object' || !parsed.itinerary || typeof parsed.itinerary !== 'object') {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !parsed.itinerary || typeof parsed.itinerary !== 'object' || Array.isArray(parsed.itinerary)) {
           showToast('檔案格式不正確，請選擇本系統匯出的 JSON 備份檔', 'error');
           return;
         }
         const safeItin = {};
         Object.keys(parsed.itinerary).forEach((k) => {
           const dObj = parsed.itinerary[k];
-          if (dObj && typeof dObj === 'object') {
-            safeItin[k] = { ...dObj, events: Array.isArray(dObj.events) ? dObj.events : [] };
+          if (dObj && typeof dObj === 'object' && !Array.isArray(dObj)) {
+            const safeEvents = (Array.isArray(dObj.events) ? dObj.events : []).map((rawEv) => {
+              if (!rawEv || typeof rawEv !== 'object') return rawEv;
+              const nextEv = { ...rawEv };
+              if (nextEv.mapUrl && !isSafeHttpUrl(nextEv.mapUrl)) nextEv.mapUrl = '';
+              if (Array.isArray(nextEv.attachments)) {
+                nextEv.attachments = nextEv.attachments.map((att) => (
+                  att && typeof att === 'object'
+                    ? { ...att, url: att.url && isSafeHttpUrl(att.url) ? att.url : '' }
+                    : att
+                ));
+              }
+              if (Array.isArray(nextEv.importedReports)) {
+                nextEv.importedReports = nextEv.importedReports.map((rep) => (
+                  rep && typeof rep === 'object'
+                    ? { ...rep, url: rep.url && isSafeHttpUrl(rep.url) ? rep.url : '' }
+                    : rep
+                ));
+              }
+              return nextEv;
+            });
+            safeItin[k] = { ...dObj, events: safeEvents };
           }
         });
         const merged = {
@@ -1483,13 +1583,13 @@ export default function App() {
         const firstDay = Object.keys(merged.itinerary).map(Number).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b)[0] || 1;
         setEditData(merged);
         setSelectedDay(firstDay);
+        setIsAdmin(true);
         showToast('已載入備份至編輯區，確認後請儲存並同步雲端', 'success');
       } catch (err) {
         showToast(`解析 JSON 失敗：${err.message || err}`, 'error');
       }
     };
     reader.readAsText(file, 'utf-8');
-    e.target.value = '';
   };
 
   const handleEventChange = (day, index, field, value) => {
@@ -1711,8 +1811,28 @@ export default function App() {
     });
   };
 
+  const unsyncOrphanCalendarIds = (calIds) => {
+    const validIds = calIds.filter((id) => /^tour_[A-Za-z0-9_-]{6,40}$/.test(id));
+    if (!validIds.length) return;
+    const base = String(researchApiBase || '').trim().replace(/\/+$/, '');
+    const tok = String(researchToken || '').trim();
+    if (!isSafeApiBase(base) || !tok) return;
+    validIds.forEach((cid) => {
+      fetch(`${base}/api/tour/calendar/sync/${encodeURIComponent(cid)}`, {
+        method: 'DELETE',
+        headers: { 'X-Panel-Token': tok },
+      }).catch(() => { /* ignore cleanup error */ });
+    });
+  };
+
   const removeEvent = (day, index) => {
-    if (window.confirm('確定要移除此項活動？')) {
+    const targetEv = editData?.itinerary?.[day]?.events?.[index];
+    const calId = String(targetEv?.calendarEventId || '').trim();
+    const promptMsg = calId
+      ? '確定要移除此項活動？（同步撤回「近期行程」中的對應場次）'
+      : '確定要移除此項活動？';
+    if (window.confirm(promptMsg)) {
+      if (calId) unsyncOrphanCalendarIds([calId]);
       setEditData(prev => {
         const updatedEvents = [...(prev?.itinerary?.[day]?.events || [])];
         updatedEvents.splice(index, 1);
@@ -1744,13 +1864,29 @@ export default function App() {
 
   const addDay = () => {
     setEditData(prev => {
-      const existingKeys = Object.keys(prev?.itinerary || {}).map(Number);
-      const nextDay = existingKeys.length > 0 ? Math.max(...existingKeys) + 1 : 1;
+      const existingKeys = Object.keys(prev?.itinerary || {}).map(Number).filter((n) => !Number.isNaN(n));
+      const maxKey = existingKeys.length > 0 ? Math.max(...existingKeys) : 0;
+      const nextDay = maxKey + 1;
+      let nextDateStr = '1/1';
+      let nextWeekdayStr = '週一';
+      const lastDayObj = prev?.itinerary?.[maxKey];
+      const dm = String(lastDayObj?.date || '').match(/(\d{1,2})\s*[/\-月]\s*(\d{1,2})/);
+      const yMatch = String(prev?.eventDate || '').match(/(20\d{2})/);
+      const baseYear = yMatch ? Number(yMatch[1]) : new Date().getFullYear();
+      if (dm) {
+        const dt = new Date(baseYear, Number(dm[1]) - 1, Number(dm[2]));
+        dt.setDate(dt.getDate() + 1);
+        nextDateStr = `${dt.getMonth() + 1}/${dt.getDate()}`;
+        nextWeekdayStr = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][dt.getDay()];
+      } else {
+        nextDateStr = `D${nextDay}`;
+        nextWeekdayStr = '';
+      }
       return {
         ...prev,
         itinerary: {
           ...(prev?.itinerary || {}),
-          [nextDay]: { date: "10/4", weekday: "週日", title: "延伸考察行程", events: [] }
+          [nextDay]: { date: nextDateStr, weekday: nextWeekdayStr, title: "延伸考察行程", events: [] }
         }
       };
     });
@@ -1761,7 +1897,14 @@ export default function App() {
       showToast('基底 DAY 1 無法移除', 'error');
       return;
     }
-    if (window.confirm(`確定要刪除 DAY ${dayNum} 及其所有活動？`)) {
+    const dayCalIds = (editData?.itinerary?.[dayNum]?.events || [])
+      .map((ev) => String(ev?.calendarEventId || '').trim())
+      .filter((id) => /^tour_[A-Za-z0-9_-]{6,40}$/.test(id));
+    const msg = dayCalIds.length > 0
+      ? `確定要刪除 DAY ${dayNum} 及其所有活動？（將同步撤回 ${dayCalIds.length} 筆已發布的「近期行程」）`
+      : `確定要刪除 DAY ${dayNum} 及其所有活動？`;
+    if (window.confirm(msg)) {
+      if (dayCalIds.length > 0) unsyncOrphanCalendarIds(dayCalIds);
       setEditData(prev => {
         const newItin = { ...(prev?.itinerary || {}) };
         delete newItin[dayNum];
@@ -2900,10 +3043,11 @@ export default function App() {
               {isAdmin && !forceMobileView && (
                 <button
                   type="button"
+                  disabled={savingToCloud}
                   onClick={handleSaveToCloud}
-                  className="hidden lg:inline-flex items-center bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold px-3 py-1.5 rounded-md text-xs shadow transition-colors"
+                  className="hidden lg:inline-flex items-center bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white font-bold px-3 py-1.5 rounded-md text-xs shadow transition-colors"
                 >
-                  <Save size={13} className="mr-1.5" /> 儲存並同步雲端
+                  {savingToCloud ? <><Loader2 size={13} className="mr-1.5 animate-spin" /> 儲存中...</> : <><Save size={13} className="mr-1.5" /> 儲存並同步雲端</>}
                 </button>
               )}
 
@@ -2973,6 +3117,17 @@ export default function App() {
                     <Upload size={12} className="mr-1" />還原
                     <input type="file" accept="application/json,.json" className="hidden" onChange={handleImportJsonBackup} />
                   </label>
+                  {currentTourId !== 'default' && (
+                    <button
+                      type="button"
+                      disabled={deletingTour}
+                      onClick={handleDeleteCurrentTour}
+                      title="刪除此行程空間（移至 Google Drive 垃圾桶）"
+                      className="bg-red-50 hover:bg-red-100 text-red-600 px-2 py-1 rounded border border-red-200 shrink-0 flex items-center text-[11px] whitespace-nowrap disabled:opacity-50"
+                    >
+                      <Trash2 size={12} className="mr-1" />{deletingTour ? '刪除中' : '刪除行程'}
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -3017,10 +3172,15 @@ export default function App() {
         {isAdmin && (
           <div className={`${d('lg:hidden')} fixed bottom-[calc(62px+max(1.25rem,env(safe-area-inset-bottom)))] left-0 right-0 max-w-md mx-auto px-3 z-40 pointer-events-none animate-in fade-in duration-200`}>
             <button 
+              disabled={savingToCloud}
               onClick={handleSaveToCloud}
-              className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold py-2.5 px-4 rounded-xl shadow-xl flex items-center justify-center font-mono text-xs pointer-events-auto border border-white/25 active:scale-95 transition-all"
+              className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-70 text-white font-bold py-2.5 px-4 rounded-xl shadow-xl flex items-center justify-center font-mono text-xs pointer-events-auto border border-white/25 active:scale-95 transition-all"
             >
-              <Save size={15} className="mr-1.5" /> {isDirty ? '儲存未同步變更至雲端' : '儲存並同步至雲端'}
+              {savingToCloud ? (
+                <><Loader2 size={15} className="mr-1.5 animate-spin" /> 儲存中...</>
+              ) : (
+                <><Save size={15} className="mr-1.5" /> {isDirty ? '儲存未同步變更至雲端' : '儲存並同步至雲端'}</>
+              )}
             </button>
           </div>
         )}
